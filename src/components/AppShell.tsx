@@ -51,7 +51,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <p className="px-3 text-xs text-faint">Local mode · no login</p>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">

@@ -105,7 +105,7 @@ function parseRetryDelay(body: string): number | null {
 /** Low-level call with failover. Returns the raw response JSON. */
 export async function callGemini(parts: Part[] | string, opts: CallOptions = {}): Promise<Record<string, unknown>> {
   const ks = keys();
-  if (!ks.length) throw new AIError("No Gemini API key configured. Add GEMINI_API_KEY_1 / GEMINI_API_KEY_2 to .env");
+  if (!ks.length) throw new AIError("The AI service is not set up yet. Add GEMINI_API_KEY_1 to the .env file.");
   const models = opts.models ?? TEXT_MODELS();
   const contentParts = typeof parts === "string" ? [{ text: parts }] : parts;
 
@@ -197,7 +197,7 @@ export async function callGemini(parts: Part[] | string, opts: CallOptions = {})
   await new Promise((r) => setTimeout(r, round === 0 ? 5000 : 12000));
   }
   throw new AIError(
-    "All Gemini keys/models failed (rate limit, quota or outage). Please wait a minute and try again.",
+    "The AI service is busy right now. Please wait a minute and try again.",
     errors,
   );
 }

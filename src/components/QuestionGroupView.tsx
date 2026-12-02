@@ -21,7 +21,9 @@ const YNNG = ["YES", "NO", "NOT GIVEN"];
 
 function range(group: QuestionGroup) {
   const nums = group.questions.map((q) => q.number);
-  return nums.length > 1 ? `Questions ${nums[0]}–${nums[nums.length - 1]}` : `Question ${nums[0]}`;
+  if (nums.length === 1) return `Question ${nums[0]}`;
+  const contiguous = nums.every((n, i) => i === 0 || n === nums[i - 1] + 1);
+  return contiguous ? `Questions ${nums[0]}–${nums[nums.length - 1]}` : `Questions ${nums.join(", ")}`;
 }
 
 /** Feedback line shown under a question when reviewing results. */

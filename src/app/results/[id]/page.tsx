@@ -104,8 +104,8 @@ function SectionResult({ attempt, index, section }: { attempt: Attempt; index: n
   if (section.status === "error")
     return (
       <Card className="space-y-3 p-6">
-        <ErrorBox error="The AI examiner could not mark this section." details={section.error?.split("\n")} />
-        <p className="text-sm text-muted">Your answers/recordings are safe. This is usually a temporary rate limit — wait a minute and retry.</p>
+        <ErrorBox error="We could not finish marking this section." />
+        <p className="text-sm text-muted">Your answers and recordings are safe. The marking service is probably busy — wait a minute and try again.</p>
         <Button onClick={async () => { await api(`/api/attempts/${attempt.id}/sections/${index}?action=retry`, { method: "POST" }); location.reload(); }}>Retry marking</Button>
       </Card>
     );
@@ -148,7 +148,20 @@ function ObjectiveResult({ attempt, section, test }: { attempt: Attempt; section
       ? (test.content as ReadingContent).sections.map((s) => ({ title: `Passage ${s.number}: ${s.passage.title}`, groups: s.groups }))
       : (test.content as ListeningContent).parts.map((p) => ({ title: `Part ${p.number}`, groups: p.groups }));
 
-  const wrongOnly = (g: QuestionGroup) => filter === "all" || g.questions.some((q) => !map.get(q.number)?.correct);
+  // Question types whose questions stand alone and can be shown one by one.
+  const SPLITTABLE = new Set(["tfng", "ynng", "mcq", "short_answer", "sentence_completion", "map_labelling", "matching_headings", "matching_information", "matching_features", "matching_sentence_endings"]);
+  // Gap-fill groups that share one text (notes, forms, summaries, tables, flow-charts): each mistake is shown as its own
+  // sentence — the line, sentence or table row that contains the gap — so only the wrong answers appear.
+  const SHARED_TEXT = new Set(["note_completion", "form_completion", "summary_completion", "table_completion", "flow_chart_completion"]);
+  const visibleGroup = (g: QuestionGroup): QuestionGroup | null => {
+    if (filter === "all") return g;
+    const wrong = g.questions.filter((q) => !map.get(q.number)?.correct);
+    if (!wrong.length) return null;
+    if (SPLITTABLE.has(g.type)) return { ...g, questions: wrong };
+    if (SHARED_TEXT.has(g.type)) return gapsAsSentences(g, wrong);
+    return g; // "choose TWO/THREE" groups share one stem and stay whole
+  };
+  const mistakeCount = items.filter((i) => !i.correct).length;
 
   return (
     <div className="space-y-5">
@@ -199,17 +212,28 @@ function ObjectiveResult({ attempt, section, test }: { attempt: Attempt; section
         <h2 className="text-lg font-semibold">Question review</h2>
         <div className="flex gap-1">
           <Button size="sm" variant={filter === "all" ? "primary" : "secondary"} onClick={() => setFilter("all")}>All</Button>
-          <Button size="sm" variant={filter === "wrong" ? "primary" : "secondary"} onClick={() => setFilter("wrong")}>Mistakes only</Button>
+          <Button size="sm" variant={filter === "wrong" ? "primary" : "secondary"} onClick={() => setFilter("wrong")}>Mistakes only{mistakeCount > 0 ? ` (${mistakeCount})` : ""}</Button>
         </div>
       </div>
-      {groups.map((sec) => (
-        <div key={sec.title} className="space-y-4">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">{sec.title}</h3>
-          {sec.groups.filter(wrongOnly).map((g) => (
-            <QuestionGroupView key={g.id} group={g} answers={answers} results={map as Map<number, ItemResult>} />
-          ))}
-        </div>
-      ))}
+      {filter === "wrong" && mistakeCount === 0 && (
+        <Card className="p-8 text-center">
+          <p className="font-semibold text-good">No mistakes — a perfect score.</p>
+          <p className="mt-1 text-sm text-muted">Switch back to “All” to review the questions.</p>
+        </Card>
+      )}
+      {filter === "wrong" && mistakeCount > 0 && <p className="-mt-2 text-sm text-muted">Showing {mistakeCount} question{mistakeCount === 1 ? "" : "s"} you got wrong.</p>}
+      {groups.map((sec) => {
+        const shown = sec.groups.map(visibleGroup).filter((g): g is QuestionGroup => g !== null);
+        if (!shown.length) return null;
+        return (
+          <div key={`${sec.title}-${filter}`} className="space-y-4">
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">{sec.title}</h3>
+            {shown.map((g) => (
+              <QuestionGroupView key={g.id} group={g} answers={answers} results={map as Map<number, ItemResult>} />
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -349,7 +373,6 @@ function SpeakingResult({ a, attemptId, section }: { a: SpeakingAssessment; atte
         <Card className="p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="font-semibold">Measured from your recording</h3>
-            <Badge tone="brand">{a.engine === "whisper" ? "Whisper speech recognition" : "AI transcription"}</Badge>
           </div>
           <div className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {[
@@ -420,3 +443,39 @@ function SpeakingResult({ a, attemptId, section }: { a: SpeakingAssessment; atte
 }
 
 void SKILL_COLOR;
+
+/**
+ * Turns a shared-text gap-fill group (notes, form, summary, table, flow-chart) into one sentence per wrong answer,
+ * keeping only that answer's gap and replacing the other gaps with a blank line so the sentence still reads naturally.
+ */
+function gapsAsSentences(g: QuestionGroup, wrong: QuestionGroup["questions"]): QuestionGroup {
+  const clean = (s: string) => s.replace(/^#\s+|^-\s+/, "").trim();
+  const contextFor = (n: number): string => {
+    const gap = `[[${n}]]`;
+    let ctx = "";
+    if (g.table) {
+      const row = g.table.rows.find((r) => r.some((c) => c.includes(gap)));
+      if (row) ctx = row.map((c, i) => (g.table!.headers[i] ? `${g.table!.headers[i]}: ${c}` : c)).join("  ·  ");
+    } else if (g.type === "summary_completion") {
+      const sentence = (g.content ?? "").split(/(?<=[.!?])\s+/).find((s) => s.includes(gap));
+      ctx = sentence ?? "";
+    } else {
+      const lines = (g.content ?? "").split("\n");
+      const i = lines.findIndex((l) => l.includes(gap));
+      if (i >= 0) {
+        // for notes/forms, include the nearest heading line for context
+        const heading = g.type === "flow_chart_completion" ? "" : [...lines.slice(0, i)].reverse().find((l) => l.startsWith("# ")) ?? "";
+        ctx = `${heading ? clean(heading) + " — " : ""}${clean(lines[i])}`;
+      }
+    }
+    return (ctx || gap).replace(/\[\[(\d+)\]\]/g, (m, d) => (Number(d) === n ? m : "______"));
+  };
+  return {
+    ...g,
+    type: "sentence_completion",
+    content: undefined,
+    contentTitle: undefined,
+    table: undefined,
+    questions: wrong.map((q) => ({ ...q, text: contextFor(q.number) })),
+  };
+}

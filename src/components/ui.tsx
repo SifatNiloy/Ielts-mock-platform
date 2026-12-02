@@ -125,20 +125,11 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-export function ErrorBox({ error, details }: { error: string; details?: string[] }) {
+/** Technical `details` are intentionally not shown to students (they are logged on the server). */
+export function ErrorBox({ error }: { error: string; details?: string[] }) {
   return (
-    <div role="alert" className="rounded-xl border border-bad/30 bg-bad-bg px-4 py-3 text-sm text-bad">
+    <div role="alert" className="scale-in rounded-xl border border-bad/30 bg-bad-bg px-4 py-3 text-sm text-bad">
       <p className="font-medium">{error}</p>
-      {details && details.length > 0 && (
-        <details className="mt-1 text-xs opacity-80">
-          <summary className="cursor-pointer">Technical details</summary>
-          <ul className="mt-1 list-disc pl-5">
-            {details.slice(0, 8).map((d, i) => (
-              <li key={i}>{d}</li>
-            ))}
-          </ul>
-        </details>
-      )}
     </div>
   );
 }

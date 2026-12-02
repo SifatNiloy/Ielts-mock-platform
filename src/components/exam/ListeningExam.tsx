@@ -121,12 +121,12 @@ export function ListeningExam({ test, practice, initial, onSubmit, onSave, onSta
           <Headphones className="size-8 text-listening" aria-hidden />
           <h1 className="mt-3 text-xl font-semibold">Preparing the recording</h1>
           <p className="mt-1 text-sm text-muted">
-            The audio for this test is produced by AI text-to-speech with different speakers and accents. This only happens once — after that it is saved on your computer and plays instantly.
+            The recording for this test is being prepared, with different speakers and accents. This takes a few minutes the first time; after that it starts instantly.
           </p>
           <div className="mt-4">
             <ProgressBar value={d?.done ?? 0} max={d?.total ?? 1} color="var(--color-listening)" />
             <p className="mt-1 text-xs text-muted">
-              {d?.done ?? 0} of {d?.total ?? "?"} recordings ready
+              {d?.done ?? 0} of {d?.total ?? "?"} parts ready
             </p>
           </div>
           {gen.job?.status === "running" && (
@@ -141,7 +141,7 @@ export function ListeningExam({ test, practice, initial, onSubmit, onSave, onSta
           )}
           <div className="mt-5">
             <Button onClick={() => void gen.start(`/api/tests/${test.id}/audio`, {})} loading={gen.running}>
-              {gen.job?.status === "error" ? "Try again" : "Create the audio"}
+              {gen.job?.status === "error" ? "Try again" : "Prepare the recording"}
             </Button>
           </div>
         </div>
