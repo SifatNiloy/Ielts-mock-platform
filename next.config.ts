@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Everything in this app is per-request (local JSON store + AI calls), so we
+  // keep the classic request-time model instead of Cache Components.
   turbopack: {
     rules: {
       "*.css": {

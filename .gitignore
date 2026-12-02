@@ -1,7 +1,21 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# ─────────────────────────────────────────────
+# Secrets — never commit API keys
+# ─────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
 
-# dependencies
-/node_modules
+# ─────────────────────────────────────────────
+# Local user data (progress, recordings, generated tests, cached audio, logs)
+# ─────────────────────────────────────────────
+/data/
+
+# ─────────────────────────────────────────────
+# Node / Next.js
+# ─────────────────────────────────────────────
+/node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -10,32 +24,60 @@
 !.yarn/releases
 !.yarn/versions
 
-# testing
-/coverage
-
-# next.js
 /.next/
 /out/
+/build/
+/dist/
+next-env.d.ts
+*.tsbuildinfo
 
-# production
-/build
+/coverage/
+.eslintcache
 
-# misc
-.DS_Store
-*.pem
-
-# debug
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
+# ─────────────────────────────────────────────
+# Python (local Whisper speech-to-text service)
+# ─────────────────────────────────────────────
+/whisper/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
 
-# vercel
+# Downloaded model weights, if a cache is ever pointed inside the project
+/whisper/models/
+*.bin
+*.gguf
+*.safetensors
+
+# ─────────────────────────────────────────────
+# Testing / scratch output
+# ─────────────────────────────────────────────
+/test-results/
+/playwright-report/
+/screenshots/
+*.log
+
+# ─────────────────────────────────────────────
+# Deployment
+# ─────────────────────────────────────────────
 .vercel
 
-# typescript
-*.tsbuildinfo
-next-env.d.ts
+# ─────────────────────────────────────────────
+# Editors, OS and tooling
+# ─────────────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+.DS_Store
+Thumbs.db
+desktop.ini
+
+.claude/settings.local.json
