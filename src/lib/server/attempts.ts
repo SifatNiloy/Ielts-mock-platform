@@ -1,6 +1,7 @@
 import "server-only";
 import { getAttempt, getTest, newId, readRecording, saveAttempt, updateAttempt } from "./db";
 import { assessSpeaking, assessWriting, type AudioClip } from "./assess";
+import { ensureWhisper, speechMetrics, transcribeWav } from "./whisper";
 import { listeningBand, overallBand, readingBand } from "../bands";
 import { markGroups } from "../scoring";
 import type {
@@ -52,12 +53,9 @@ export async function saveProgress(
 ) {
   return updateAttempt(id, (a) => {
     const s = a.sections[index];
-    if (!s || s.status === "completed" || s.status === "scoring") return a;
+    // Only startSection() may start the clock; a save must never do it.
+    if (!s || s.status !== "in_progress") return a;
     Object.assign(s, patch);
-    if (s.status === "pending") {
-      s.status = "in_progress";
-      s.startedAt ??= new Date().toISOString();
-    }
   });
 }
 
@@ -133,8 +131,41 @@ export async function submitSection(
   return updated;
 }
 
-const g = globalThis as unknown as { __scoring?: Set<string> };
+const g = globalThis as unknown as { __scoring?: Set<string>; __transcribing?: Map<string, { token: symbol; run: Promise<void> }> };
 const active = (g.__scoring ??= new Set());
+const transcribing = (g.__transcribing ??= new Map());
+
+/** Transcribe one speaking answer with local Whisper as soon as it is uploaded, so marking starts with transcripts ready. */
+export function prepareRecording(id: string, section: number, part: number, index: number, wav: Buffer) {
+  const key = `${id}:${section}:${part}:${index}`;
+  const token = Symbol();
+  const run = (async () => {
+    try {
+      const health = await ensureWhisper();
+      if (!health.ok) return;
+      const r = await transcribeWav(wav);
+      const metrics = speechMetrics(r.words, r.duration);
+      // A re-recorded answer replaces this one; drop a stale result.
+      if (transcribing.get(key)?.token !== token) return;
+      await updateAttempt(id, (a) => {
+        const rec = a.sections[section]?.recordings?.find((x) => x.part === part && x.index === index);
+        if (rec) {
+          rec.transcript = r.text;
+          rec.metrics = metrics;
+        }
+      });
+    } catch (e) {
+      console.error("[whisper] background transcription failed:", (e as Error).message);
+    } finally {
+      if (transcribing.get(key)?.token === token) transcribing.delete(key);
+    }
+  })();
+  transcribing.set(key, { token, run });
+}
+
+async function settleTranscriptions(id: string) {
+  await Promise.all([...transcribing].filter(([k]) => k.startsWith(`${id}:`)).map(([, v]) => v.run));
+}
 export function isScoringActive(id: string, index: number) {
   return active.has(`${id}:${index}`);
 }
@@ -158,8 +189,10 @@ export async function scoreInBackground(id: string, index: number) {
         finalize(a);
       });
     } else if (sec.skill === "speaking") {
+      await settleTranscriptions(id);
+      const fresh = (await getAttempt(id))?.sections[index] ?? sec;
       const clips: AudioClip[] = [];
-      for (const rec of sec.recordings ?? []) {
+      for (const rec of fresh.recordings ?? []) {
         try {
           const buf = await readRecording(id, rec.file);
           clips.push({ rec, base64: buf.toString("base64"), mime: "audio/wav" });

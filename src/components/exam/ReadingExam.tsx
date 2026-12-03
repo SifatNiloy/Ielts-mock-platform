@@ -41,7 +41,7 @@ export function ReadingExam({ test, practice, initial, onSubmit, onSave, onStart
 
   const allQs = useMemo(() => sections.flatMap((s) => s.groups.flatMap((g) => g.questions.map((q) => ({ n: q.number, group: s.number })))), [sections]);
   const payload = useCallback(() => ({ answers, flags: [...flags], timeSpentSec: Math.round((Date.now() - t0) / 1000) }), [answers, flags, t0]);
-  useAutosave(payload, onSave);
+  useAutosave(payload, onSave, 8000, started);
 
   const submit = useCallback(async () => {
     setBusy(true);

@@ -343,6 +343,9 @@ export interface Recording {
   question: string;
   file: string; // file name inside data/recordings/<attemptId>/
   durationSec: number;
+  /** Filled in the background right after upload so marking does not have to wait for it. */
+  transcript?: string;
+  metrics?: SpeechMetrics;
 }
 
 export type SectionStatus = "pending" | "in_progress" | "scoring" | "completed" | "error";

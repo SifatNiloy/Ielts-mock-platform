@@ -65,7 +65,7 @@ export function ListeningExam({ test, practice, initial, onSubmit, onSave, onSta
 
   const allQs = useMemo(() => parts.flatMap((p) => p.groups.flatMap((g) => g.questions.map((q) => ({ n: q.number, group: p.number })))), [parts]);
   const payload = useCallback(() => ({ answers, flags: [...flags], timeSpentSec: Math.round((Date.now() - t0) / 1000) }), [answers, flags, t0]);
-  useAutosave(payload, onSave);
+  useAutosave(payload, onSave, 8000, phase === "playing");
 
   const submit = useCallback(async () => {
     setBusy(true);

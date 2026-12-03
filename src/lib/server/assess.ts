@@ -156,16 +156,30 @@ export async function assessSpeaking(content: SpeakingContent, clips: AudioClip[
   const keyOf = (c: AudioClip) => `${c.rec.part}-${c.rec.index}`;
 
   // 1a) Local Whisper (GPU) gives an accurate verbatim transcript plus word timestamps -> objective fluency metrics.
+  // Answers are normally transcribed in the background right after each one is recorded; only do the rest here.
   let engine: "whisper" | "gemini" = "gemini";
   try {
-    const health = await ensureWhisper();
-    if (health.ok) {
-      for (const c of answered) {
-        const r = await transcribeWav(Buffer.from(c.base64, "base64"));
-        transcripts.set(keyOf(c), r.text);
-        clipMetrics.set(keyOf(c), speechMetrics(r.words, r.duration || c.rec.durationSec));
+    for (const c of answered) {
+      if (c.rec.transcript !== undefined && c.rec.metrics) {
+        transcripts.set(keyOf(c), c.rec.transcript);
+        clipMetrics.set(keyOf(c), c.rec.metrics);
       }
-      engine = "whisper";
+    }
+    if (clipMetrics.size < answered.length) {
+      const health = await ensureWhisper();
+      if (health.ok) {
+        for (const c of answered) {
+          if (clipMetrics.has(keyOf(c))) continue;
+          const r = await transcribeWav(Buffer.from(c.base64, "base64"));
+          transcripts.set(keyOf(c), r.text);
+          clipMetrics.set(keyOf(c), speechMetrics(r.words, r.duration || c.rec.durationSec));
+        }
+      }
+    }
+    if (clipMetrics.size === answered.length) engine = "whisper";
+    else {
+      transcripts.clear();
+      clipMetrics.clear();
     }
   } catch (e) {
     console.error("[whisper] falling back to Gemini transcription:", (e as Error).message);
@@ -175,7 +189,10 @@ export async function assessSpeaking(content: SpeakingContent, clips: AudioClip[
 
   // 1b) Gemini listens to the audio for pronunciation/fluency observations (and transcribes only if Whisper was unavailable).
   const useRef = engine === "whisper";
-  for (const chunk of chunks) {
+  // With a reference transcript and audio that fits in one request, the audio is attached to the final grading call instead
+  // (one round trip fewer).
+  const single = useRef && chunks.length === 1;
+  for (const chunk of single ? [] : chunks) {
     const parts: { text?: string; inlineData?: { mimeType: string; data: string } }[] = [
       {
         text: useRef
@@ -236,14 +253,17 @@ ${content.part2 ? `Part 2 cue card: ${content.part2.topic} — You should say: $
 TRANSCRIPT (verbatim, with timings):
 ${transcript.map((t) => `[Part ${t.part}] Examiner: ${t.question}\nCandidate (${t.durationSec}s): ${t.answer || "(no answer)"}`).join("\n\n")}
 
-EXAMINER'S ASSISTANT NOTES FROM THE AUDIO (fluency & pronunciation evidence):
-${observations.join("\n") || "(not available)"}
+${
+  single
+    ? `The candidate's recorded answers are attached as audio after these instructions, in the same order as the transcript. The transcript comes from a speech recogniser and may omit hesitations — the AUDIO is the ground truth. Listen for fluency (pace, pausing, hesitation, self-correction) and pronunciation (individual sounds, word and sentence stress, intonation, chunking, intelligibility, effect of first-language accent).`
+    : `EXAMINER'S ASSISTANT NOTES FROM THE AUDIO (fluency & pronunciation evidence):\n${observations.join("\n") || "(not available)"}`
+}
 ${metricsText}
 BAND DESCRIPTORS:
 ${SPEAKING}
 
 Instructions:
-- Give each criterion a whole band with a 2-4 sentence justification citing what the candidate said. Pronunciation must rely on the audio notes.
+- Give each criterion a whole band with a 2-4 sentence justification citing what the candidate said. Pronunciation must rely on the audio${single ? "" : " notes"}.
 - Consider answer length: Part 1 answers should be extended (2-4 sentences); Part 2 should last close to 2 minutes; Part 3 answers should be developed with reasons and examples. Very short answers limit Fluency & Coherence.
 - "errors": up to 10 important grammar/vocabulary errors (quote exactly, correct, explain, category).
 - "pronunciationNotes": 3-6 specific notes (sounds, word stress, sentence stress, intonation, chunking).
@@ -256,7 +276,23 @@ Return ONLY JSON:
  "errors": [{"original": "...", "correction": "...", "explanation": "...", "category": "grammar"}],
  "pronunciationNotes": [...], "modelAnswers": [{"question": "...", "answer": "..."}]}`;
 
-  const r = await generateJson(prompt, SpeakingAssessS, { system: EXAMINER_SYSTEM, temperature: 0.2, purpose: "speaking-assess" });
+  const withAudio: { text?: string; inlineData?: { mimeType: string; data: string } }[] = [{ text: prompt }];
+  if (single) {
+    for (const c of chunks[0]) {
+      withAudio.push({ text: `\nAudio — Part ${c.rec.part}. Examiner asked: "${c.rec.question}" (${Math.round(c.rec.durationSec)}s)` });
+      withAudio.push({ inlineData: { mimeType: c.mime, data: c.base64 } });
+    }
+  }
+  const grade = { system: EXAMINER_SYSTEM, temperature: 0.2, purpose: "speaking-assess" } as const;
+  let r;
+  try {
+    r = await generateJson(withAudio, SpeakingAssessS, grade);
+  } catch (e) {
+    if (!single) throw e;
+    // Audio was the likely problem (size or format); grade from transcript and metrics alone.
+    console.error("[speaking] grading with audio failed, retrying without it:", (e as Error).message);
+    r = await generateJson(prompt.replace(/The candidate's recorded answers are attached as audio[^\n]*/, "(Audio is not available; judge pronunciation cautiously from the recogniser confidence and unclear words above.)"), SpeakingAssessS, grade);
+  }
   const crit = {
     fluencyCoherence: { ...r.criteria.fluencyCoherence, band: Math.round(clampBand(r.criteria.fluencyCoherence.band)) },
     lexicalResource: { ...r.criteria.lexicalResource, band: Math.round(clampBand(r.criteria.lexicalResource.band)) },

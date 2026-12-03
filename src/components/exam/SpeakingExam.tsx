@@ -74,6 +74,10 @@ export function SpeakingExam({ test, attemptId, sectionIndex, practice, onSubmit
   const ran = useRef(false);
 
   useEffect(() => {
+    fetch("/api/whisper", { method: "POST" }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     cancelled.current = false; // (strict mode re-mounts effects in dev)
     return () => {
       cancelled.current = true;

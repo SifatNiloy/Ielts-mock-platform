@@ -51,8 +51,8 @@ export function useCountdown(deadline: number | null, onExpire: () => void) {
   return left;
 }
 
-/** Calls `save` every `ms` while mounted and on tab hide. */
-export function useAutosave(getPayload: () => SectionPayload, save: (p: SectionPayload) => void, ms = 8000) {
+/** Calls `save` every `ms` while enabled and on tab hide. Keep disabled until the student has pressed Start. */
+export function useAutosave(getPayload: () => SectionPayload, save: (p: SectionPayload) => void, ms = 8000, enabled = true) {
   const get = useRef(getPayload);
   const sv = useRef(save);
   useEffect(() => {
@@ -60,6 +60,7 @@ export function useAutosave(getPayload: () => SectionPayload, save: (p: SectionP
     sv.current = save;
   });
   useEffect(() => {
+    if (!enabled) return;
     const run = () => sv.current(get.current());
     const t = setInterval(run, ms);
     const vis = () => document.visibilityState === "hidden" && run();
@@ -71,7 +72,7 @@ export function useAutosave(getPayload: () => SectionPayload, save: (p: SectionP
       window.removeEventListener("pagehide", run);
       run();
     };
-  }, [ms]);
+  }, [ms, enabled]);
 }
 
 const SKILL_TITLE: Record<Skill, string> = { listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking" };

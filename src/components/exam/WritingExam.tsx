@@ -20,7 +20,7 @@ export function WritingExam({ test, practice, initial, onSubmit, onSave, onStart
   const [t0, setT0] = useState(() => Date.now() - (initial.timeSpentSec ?? 0) * 1000);
 
   const payload = useCallback(() => ({ writing: texts, timeSpentSec: Math.round((Date.now() - t0) / 1000) }), [texts, t0]);
-  useAutosave(payload, onSave, 6000);
+  useAutosave(payload, onSave, 6000, started);
   const submit = useCallback(async () => {
     setBusy(true);
     await onSubmit(payload());

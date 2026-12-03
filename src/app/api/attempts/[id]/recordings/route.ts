@@ -1,4 +1,5 @@
 import { saveRecording, updateAttempt } from "@/lib/server/db";
+import { prepareRecording } from "@/lib/server/attempts";
 import { fail, ok, type Ctx } from "@/lib/server/http";
 
 /** Upload one speaking answer (WAV). multipart: file, section, part, index, question, durationSec */
@@ -22,6 +23,7 @@ export async function POST(req: Request, ctx: Ctx) {
       s.recordings.push({ part, index, question, file: stored, durationSec });
       s.recordings.sort((x, y) => x.part - y.part || x.index - y.index);
     });
+    if (durationSec >= 1) prepareRecording(id, section, part, index, buf);
     return ok({ ok: true });
   } catch (e) {
     return fail(e);
