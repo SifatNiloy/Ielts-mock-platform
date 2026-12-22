@@ -5,8 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fmtTime } from "@/lib/client";
 import { getMic, speak, startRecording, type RecorderHandle } from "@/lib/audio";
 import type { SpeakingContent, TestRecord } from "@/lib/types";
-import { Button, ErrorBox } from "../ui";
-import { ExamHeader, IntroScreen, type SectionProps } from "./common";
+import { ErrorBox } from "../ui";
+import { ExamButton, ExamShell, ExamStatus, IntroScreen, type SectionProps } from "./common";
 
 type Beat =
   | { kind: "say"; text: string; label: string }
@@ -213,129 +213,140 @@ export function SpeakingExam({ test, attemptId, sectionIndex, practice, onSubmit
   if (phase === "check") {
     return (
       <IntroScreen
-        skill="speaking"
-        heading={practice ? "Speaking practice" : "Speaking"}
-        minutes={practice ? undefined : 14}
-        rules={[
-          "A virtual examiner will ask you questions aloud. Answer out loud into your microphone as you would face-to-face.",
-          content.part1 ? "Part 1: short answers about familiar topics — give 2–4 sentences, not one word." : "",
-          content.part2 ? "Part 2: you get a topic card and 1 minute to prepare (you may make notes), then speak for 1–2 minutes." : "",
-          content.part3 ? "Part 3: a discussion of more abstract ideas linked to the Part 2 topic." : "",
-          "The recording stops automatically when you finish speaking (after a short silence) — or press 'Finish answer'.",
-          "Use Chrome or Edge, a quiet room and a headset if possible. Your audio is analysed by AI for fluency, vocabulary, grammar and pronunciation.",
-        ].filter(Boolean)}
+        heading={practice ? "Speaking practice" : "IELTS Speaking"}
+        time={practice ? undefined : "11–14 minutes"}
+        instructions={["Answer every question out loud, as you would to an examiner in the room.", "Give full answers: a few sentences, not one or two words."]}
+        information={[
+          ...(content.part1 ? ["Part 1 (4–5 minutes): questions about yourself and familiar topics."] : []),
+          ...(content.part2 ? ["Part 2 (3–4 minutes): you get a task card and 1 minute to prepare, then speak for up to 2 minutes."] : []),
+          ...(content.part3 ? ["Part 3 (4–5 minutes): a discussion of more general and abstract ideas linked to Part 2."] : []),
+        ]}
+        notes={[
+          "The examiner's questions are read aloud. Recording starts by itself when the examiner stops speaking.",
+          "Recording stops after a short silence, or press Finish answer.",
+          "Use Chrome or Edge, a quiet room and a headset if you can.",
+          "Your answers are marked by AI for fluency, vocabulary, grammar and pronunciation.",
+        ]}
         onStart={async () => {
           if (mic !== "ok") return void (await checkMic());
           meter.current?.cancel();
           t0.current = new Date(await onStart()).getTime();
           setPhase("run");
         }}
-        startLabel={mic === "ok" ? "Start Speaking test" : "Allow microphone"}
+        startLabel={mic === "ok" ? "Start test" : "Allow microphone"}
       >
-        <div className="mt-5 rounded-xl bg-bg px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Mic className={clsx("size-5", mic === "ok" ? "text-good" : "text-muted")} aria-hidden />
-            <div className="flex-1">
-              <p className="text-sm font-medium">Microphone check</p>
+        <div className="mt-6 border border-exam-line px-5 py-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <Mic className="size-5" aria-hidden />
+            <div className="min-w-48 flex-1">
+              <p className="font-bold">Microphone check</p>
               {mic === "ok" ? (
                 <>
-                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-line" aria-label="Microphone level">
-                    <div className="h-full rounded-full bg-good transition-[width] duration-100" style={{ width: `${Math.min(100, level * 600)}%` }} />
+                  <div className="mt-1.5 h-2 overflow-hidden border border-exam-line" aria-label="Microphone level">
+                    <div className="h-full bg-good transition-[width] duration-100" style={{ width: `${Math.min(100, level * 600)}%` }} />
                   </div>
-                  <p className="mt-1 text-xs text-muted">Say something — the bar should move. </p>
+                  <p className="mt-1 text-[0.85em] text-exam-muted">Say something. The bar should move.</p>
                 </>
               ) : (
-                <p className="text-xs text-muted">Click “Allow microphone” and accept the browser prompt.</p>
+                <p className="text-[0.85em] text-exam-muted">Click “Allow microphone” and accept the browser prompt.</p>
               )}
             </div>
-            <Button size="sm" variant="secondary" onClick={() => speak("Good morning. Can you tell me your full name, please?")}>
+            <ExamButton variant="outline" onClick={() => speak("Good morning. Can you tell me your full name, please?")}>
               <Volume2 className="size-4" aria-hidden /> Test examiner voice
-            </Button>
+            </ExamButton>
           </div>
-          {mic === "error" && <div className="mt-3"><ErrorBox error={micErr} /></div>}
+          {mic === "error" && (
+            <div className="mt-3">
+              <ErrorBox error={micErr} />
+            </div>
+          )}
         </div>
       </IntroScreen>
     );
   }
 
   const isRec = state === "recording";
+  const showCard = beat?.kind === "prep" || beat?.kind === "cue" || (beat?.kind === "say" && !!content.part2 && beat.label.startsWith("Part 2"));
   return (
-    <div className="flex h-screen flex-col bg-bg">
-      <ExamHeader skill="speaking" title={practice ? "Speaking practice" : "Speaking"} practice={practice} left={null} right={<span className="text-sm text-muted">{beat?.label}</span>} />
-      <div className="grid flex-1 place-items-center overflow-y-auto p-6">
-        <div className="rise w-full max-w-2xl">
-          <div className="rounded-2xl border border-line bg-surface p-8 text-center shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-              {state === "examiner" ? "Examiner" : state === "prep" ? "Preparation time" : isRec ? "Your turn" : "Saving…"}
+    <ExamShell
+      timer={<ExamStatus>{beat?.label}</ExamStatus>}
+      footer={
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-exam-line px-4 py-2 text-[14px]">
+          <label className="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" checked={showText} onChange={(e) => setShowText(e.target.checked)} className="accent-[var(--x-fg)]" />
+            Show the question text (switch off to practise listening only)
+          </label>
+          <ExamButton variant="outline" className="px-3 py-1.5" onClick={() => void endEarly()} disabled={busy}>
+            End test
+          </ExamButton>
+        </footer>
+      }
+    >
+      <div className="h-full overflow-y-auto">
+        <div className="x-content mx-auto flex min-h-full max-w-2xl flex-col justify-center px-6 py-8 text-center">
+          <p className="text-[0.8em] font-bold uppercase tracking-wider text-exam-muted">
+            {state === "examiner" ? "Examiner" : state === "prep" ? "Preparation time" : isRec ? "Your turn" : "Saving…"}
+          </p>
+
+          {showCard ? (
+            <div className="mx-auto mt-4 w-full max-w-lg border-2 border-exam-fg p-6 text-left">
+              <p className="text-[1.15em] font-bold">{content.part2?.topic}</p>
+              <p className="mt-3 font-bold">You should say:</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {content.part2?.bullets.map((b) => <li key={b}>{b}</li>)}
+              </ul>
+              <p className="mt-2">{content.part2?.finalPrompt}</p>
+            </div>
+          ) : (
+            <p key={beat?.kind === "ask" ? beat.question : beat?.label} className={clsx("mt-5 min-h-16 text-[1.45em] leading-snug transition-[filter] duration-300", !showText && "select-none blur-md")}>
+              {beat?.kind === "ask" ? beat.question : beat?.kind === "say" ? beat.text : ""}
             </p>
+          )}
 
-            {beat?.kind === "prep" || beat?.kind === "cue" || (beat?.kind === "say" && content.part2 && beat.label.startsWith("Part 2")) ? (
-              <div className="mx-auto mt-4 max-w-lg rounded-xl border-2 border-ink/80 bg-white p-6 text-left">
-                <p className="text-lg font-semibold">{content.part2?.topic}</p>
-                <p className="mt-3 text-sm font-medium">You should say:</p>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-[15px]">
-                  {content.part2?.bullets.map((b) => <li key={b}>{b}</li>)}
-                </ul>
-                <p className="mt-2 text-[15px]">{content.part2?.finalPrompt}</p>
+          {state === "prep" && (
+            <div className="mt-6">
+              <p className="text-[2em] font-bold tabular-nums">{fmtTime(timer)}</p>
+              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Make notes here (not marked)…" aria-label="Notes" className="mx-auto mt-3 h-28 w-full max-w-lg resize-none border border-exam-fg bg-exam-input p-3 text-[0.9em] text-exam-fg outline-none focus:border-2 focus:border-exam-accent" />
+              <div className="mt-3">
+                <ExamButton onClick={() => finishAnswer.current?.()}>I&apos;m ready: start speaking</ExamButton>
               </div>
-            ) : (
-              <p key={beat?.kind === "ask" ? beat.question : beat?.label} className={clsx("fade-in mt-5 min-h-16 text-2xl font-medium leading-snug transition-[filter] duration-300", !showText && "blur-md select-none")}>
-                {beat?.kind === "ask" ? beat.question : beat?.kind === "say" ? beat.text : ""}
+            </div>
+          )}
+
+          {isRec && (
+            <div className="mt-7">
+              <div className="rec-pulse mx-auto grid size-20 place-items-center rounded-full bg-bad text-white">
+                <Mic className="size-8" aria-hidden />
+              </div>
+              <div className="mx-auto mt-4 flex h-8 max-w-xs items-end justify-center gap-1" aria-hidden>
+                {Array.from({ length: 16 }).map((_, i) => (
+                  <span key={i} className="w-1.5 bg-exam-fg/70 transition-[height] duration-100" style={{ height: `${Math.max(4, Math.min(32, level * 500 * (0.4 + ((i * 7) % 10) / 10)))}px` }} />
+                ))}
+              </div>
+              <p className="mt-2 text-[0.9em] tabular-nums text-exam-muted">
+                {fmtTime(timer)} {beat?.kind === "cue" && "/ 2:00"}
               </p>
-            )}
-
-            {state === "prep" && (
-              <div className="mt-5">
-                <p className="font-mono text-4xl font-semibold tabular-nums">{fmtTime(timer)}</p>
-                <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Make notes here (not assessed)…" aria-label="Notes" className="mx-auto mt-3 h-24 w-full max-w-lg rounded-xl border border-line-strong p-3 text-sm outline-none focus:border-brand" />
-                <div className="mt-3">
-                  <Button onClick={() => finishAnswer.current?.()}>I&apos;m ready — start speaking</Button>
-                </div>
+              <div className="mt-4">
+                <ExamButton variant="outline" onClick={() => finishAnswer.current?.()}>
+                  <Square className="size-4" aria-hidden /> Finish answer
+                </ExamButton>
               </div>
-            )}
+            </div>
+          )}
 
-            {isRec && (
-              <div className="mt-6">
-                <div className="mx-auto grid size-20 place-items-center rounded-full bg-bad text-white rec-pulse">
-                  <Mic className="size-8" aria-hidden />
-                </div>
-                <div className="mx-auto mt-4 flex h-8 max-w-xs items-end justify-center gap-1" aria-hidden>
-                  {Array.from({ length: 16 }).map((_, i) => (
-                    <span key={i} className="w-1.5 rounded-full bg-bad/70 transition-[height] duration-100" style={{ height: `${Math.max(4, Math.min(32, level * 500 * (0.4 + ((i * 7) % 10) / 10)))}px` }} />
-                  ))}
-                </div>
-                <p className="mt-2 font-mono text-sm tabular-nums text-muted">
-                  {fmtTime(timer)} {beat?.kind === "cue" && "/ 2:00"}
-                </p>
-                <div className="mt-4">
-                  <Button variant="secondary" onClick={() => finishAnswer.current?.()}>
-                    <Square className="size-4" aria-hidden /> Finish answer
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {state === "examiner" && beat?.kind !== "prep" && (
-              <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted">
-                <Volume2 className="size-4 animate-pulse" aria-hidden /> The examiner is speaking…
-              </p>
-            )}
-          </div>
-
-          <div className="mt-4 flex items-center justify-between text-sm text-muted">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={showText} onChange={(e) => setShowText(e.target.checked)} className="accent-brand" />
-              Show question text (switch off to practise listening only)
-            </label>
-            <Button variant="ghost" size="sm" onClick={() => void endEarly()} disabled={busy}>
-              End test
-            </Button>
-          </div>
-          {uploadErr && <div className="mt-3"><ErrorBox error={uploadErr} /></div>}
-          {phase === "done" && <p className="mt-4 text-center text-sm text-muted">Saving your recordings…</p>}
+          {state === "examiner" && beat?.kind !== "prep" && (
+            <p className="mt-5 flex items-center justify-center gap-2 text-[0.9em] text-exam-muted">
+              <Volume2 className="size-4 animate-pulse" aria-hidden /> The examiner is speaking…
+            </p>
+          )}
+          {uploadErr && (
+            <div className="mt-4 text-left">
+              <ErrorBox error={uploadErr} />
+            </div>
+          )}
+          {phase === "done" && <p className="mt-5 text-[0.9em] text-exam-muted">Saving your recordings…</p>}
         </div>
       </div>
-    </div>
+    </ExamShell>
   );
 }
-

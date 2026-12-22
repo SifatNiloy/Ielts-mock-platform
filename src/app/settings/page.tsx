@@ -13,7 +13,7 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader title="Settings" subtitle="Your goal and study details. The coach uses these to plan your practice." />
+      <PageHeader eyebrow="Account" title="Profile and settings" subtitle="Your goal and study details. The coach uses these to plan your practice." />
       <Card className="p-6">
         <h2 className="mb-4 font-semibold">Your profile</h2>
         {profile.loading ? (

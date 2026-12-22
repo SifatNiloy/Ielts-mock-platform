@@ -1,13 +1,12 @@
 "use client";
-import clsx from "clsx";
-import { Headphones, Pause, Play, SkipForward, Volume2 } from "lucide-react";
+import { Headphones, Pause, Play, RotateCcw, SkipForward, Volume1, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApi, useJob } from "@/lib/client";
 import { playTestTone } from "@/lib/audio";
 import type { ListeningContent, TestRecord } from "@/lib/types";
-import { Button, ErrorBox, ProgressBar, Spinner } from "../ui";
+import { ErrorBox, ProgressBar, Spinner } from "../ui";
 import { QuestionGroupView } from "../QuestionGroupView";
-import { ElapsedClock, ExamHeader, IntroScreen, QuestionPalette, SubmitDialog, useAutosave, type SectionProps } from "./common";
+import { ExamButton, ExamNav, ExamShell, ExamStatus, IntroScreen, SubmitDialog, useAutosave, useQuestionNav, type SectionProps } from "./common";
 
 interface AudioPlan {
   ready: boolean;
@@ -17,7 +16,7 @@ interface AudioPlan {
 }
 
 type Step =
-  | { kind: "read"; seconds: number; part: number; label: string }
+  | { kind: "read"; seconds: number; part: number; from: number; label: string }
   | { kind: "audio"; hash: string; part: number; label: string; from: number; to: number }
   | { kind: "check"; seconds: number; part: number; label: string };
 
@@ -32,13 +31,23 @@ function buildSteps(plan: AudioPlan): Step[] {
         kind: "read",
         seconds: READ_SECONDS,
         part: p.part,
-        label: si === 0 ? `Part ${p.part}: you have ${READ_SECONDS} seconds to look at Questions ${s.from}–${s.to}.` : `Now look at Questions ${s.from}–${s.to}.`,
+        from: s.from,
+        label: si === 0 ? `Part ${p.part}. You have ${READ_SECONDS} seconds to look at questions ${s.from}–${s.to}.` : `Now look at questions ${s.from}–${s.to}.`,
       });
-      steps.push({ kind: "audio", hash: s.hash, part: p.part, from: s.from, to: s.to, label: `Part ${p.part} — listen carefully (Questions ${s.from}–${s.to})` });
+      steps.push({ kind: "audio", hash: s.hash, part: p.part, from: s.from, to: s.to, label: `Listen and answer questions ${s.from}–${s.to}.` });
     });
-    if (pi === plan.parts.length - 1) steps.push({ kind: "check", seconds: CHECK_SECONDS, part: p.part, label: "You now have 2 minutes to check your answers." });
+    if (pi === plan.parts.length - 1) steps.push({ kind: "check", seconds: CHECK_SECONDS, part: p.part, label: "That is the end of the Listening test. You now have 2 minutes to check your answers." });
   });
   return steps;
+}
+
+function VolumeControl({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <label className="mr-1 flex items-center gap-1.5 px-1.5" title="Volume">
+      {value < 0.5 ? <Volume1 className="size-[18px]" aria-hidden /> : <Volume2 className="size-[18px]" aria-hidden />}
+      <input type="range" min={0} max={1} step={0.05} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label="Volume" className="w-24 accent-[var(--x-fg)]" />
+    </label>
+  );
 }
 
 export function ListeningExam({ test, practice, initial, onSubmit, onSave, onStart }: SectionProps & { test: TestRecord }) {
@@ -64,6 +73,7 @@ export function ListeningExam({ test, practice, initial, onSubmit, onSave, onSta
   const step = steps[stepIdx];
 
   const allQs = useMemo(() => parts.flatMap((p) => p.groups.flatMap((g) => g.questions.map((q) => ({ n: q.number, group: p.number })))), [parts]);
+  const nav = useQuestionNav(allQs, setPart);
   const payload = useCallback(() => ({ answers, flags: [...flags], timeSpentSec: Math.round((Date.now() - t0) / 1000) }), [answers, flags, t0]);
   useAutosave(payload, onSave, 8000, phase === "playing");
 
@@ -79,6 +89,7 @@ export function ListeningExam({ test, practice, initial, onSubmit, onSave, onSta
   useEffect(() => {
     if (phase !== "playing" || !step) return;
     setPart(step.part);
+    if (step.kind !== "check") nav.setCurrent(step.from);
     if (step.kind === "audio") {
       const a = audioRef.current;
       if (!a) return;
@@ -111,21 +122,33 @@ export function ListeningExam({ test, practice, initial, onSubmit, onSave, onSta
   }, [volume]);
 
   // ───────── Preparing audio ─────────
-  if (plan.loading) return <div className="grid min-h-screen place-items-center"><Spinner label="Loading test…" /></div>;
-  if (plan.error) return <div className="mx-auto max-w-lg p-8"><ErrorBox error={plan.error.message} /></div>;
+  if (plan.loading)
+    return (
+      <ExamShell>
+        <div className="grid h-full place-items-center">
+          <Spinner label="Loading test…" />
+        </div>
+      </ExamShell>
+    );
+  if (plan.error)
+    return (
+      <ExamShell>
+        <div className="mx-auto max-w-lg p-8">
+          <ErrorBox error={plan.error.message} />
+        </div>
+      </ExamShell>
+    );
   if (!plan.data?.ready) {
     const d = plan.data;
     return (
-      <div className="grid min-h-screen place-items-center bg-bg p-6">
-        <div className="w-full max-w-lg rounded-2xl border border-line bg-surface p-8">
-          <Headphones className="size-8 text-listening" aria-hidden />
-          <h1 className="mt-3 text-xl font-semibold">Preparing the recording</h1>
-          <p className="mt-1 text-sm text-muted">
-            The recording for this test is being prepared, with different speakers and accents. This takes a few minutes the first time; after that it starts instantly.
-          </p>
-          <div className="mt-4">
-            <ProgressBar value={d?.done ?? 0} max={d?.total ?? 1} color="var(--color-listening)" />
-            <p className="mt-1 text-xs text-muted">
+      <ExamShell>
+        <div className="x-content mx-auto max-w-xl px-6 py-12">
+          <Headphones className="size-8" aria-hidden />
+          <h1 className="mt-3 text-[1.4em] font-bold">Preparing the recording</h1>
+          <p className="mt-2">The recording for this test is being made, with different speakers and accents. This takes a few minutes the first time; after that it starts straight away.</p>
+          <div className="mt-5">
+            <ProgressBar value={d?.done ?? 0} max={d?.total ?? 1} color="var(--x-fg)" />
+            <p className="mt-1 text-[0.85em] text-exam-muted">
               {d?.done ?? 0} of {d?.total ?? "?"} parts ready
             </p>
           </div>
@@ -139,138 +162,144 @@ export function ListeningExam({ test, practice, initial, onSubmit, onSave, onSta
               <ErrorBox error={gen.job.error ?? "Failed to create audio"} details={gen.job.details} />
             </div>
           )}
-          <div className="mt-5">
-            <Button onClick={() => void gen.start(`/api/tests/${test.id}/audio`, {})} loading={gen.running}>
+          <div className="mt-6">
+            <ExamButton onClick={() => void gen.start(`/api/tests/${test.id}/audio`, {})} busy={gen.running}>
               {gen.job?.status === "error" ? "Try again" : "Prepare the recording"}
-            </Button>
+            </ExamButton>
           </div>
         </div>
-      </div>
+      </ExamShell>
     );
   }
 
   if (phase === "intro") {
+    const n = allQs.length;
     return (
       <IntroScreen
-        skill="listening"
-        heading={practice ? "Listening practice" : "Listening"}
-        minutes={practice ? undefined : 30}
-        rules={[
-          `You will hear ${parts.length > 1 ? "four recordings" : "a recording"}. ${practice ? "You can pause, replay and skip in practice mode." : "Each recording is played ONCE only — you cannot pause or replay it."}`,
-          `${allQs.length} questions. Answer as you listen; the questions follow the order of the recording.`,
-          `Before each part you will have ${READ_SECONDS} seconds to read the questions.`,
-          "Spelling matters. Follow the word limit in the instructions.",
-          "At the end you have 2 minutes to check your answers.",
-          "Use headphones in a quiet room. Check the volume below before you start.",
+        heading={practice ? "Listening practice" : "IELTS Listening"}
+        time={practice ? "about 10 minutes (practice)" : "approximately 30 minutes"}
+        instructions={["Answer all the questions.", "You can change your answers at any time during the test."]}
+        information={[
+          `There are ${n} questions in this test.`,
+          "Each question carries one mark.",
+          ...(parts.length > 1 ? [`There are ${parts.length === 4 ? "four" : parts.length} parts to the test.`] : []),
+          practice ? "In practice mode you can pause, replay and skip." : "You will hear each part once only.",
+          "For each part of the test there will be time for you to look through the questions and time for you to check your answers.",
+        ]}
+        notes={[
+          `Before each part you have ${READ_SECONDS} seconds to read the questions. The test moves to the next part by itself.`,
+          "Type your answers as you listen. At the end you have 2 minutes to check them.",
+          "You can highlight question text: select it, right-click and choose Highlight.",
+          "Use headphones in a quiet room. Check the sound below before you start.",
         ]}
         onStart={async () => {
           const at = new Date(await onStart()).getTime();
           setT0(at);
           setPhase("playing");
         }}
-        startLabel="Start Listening"
       >
-        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl bg-bg px-4 py-3">
-          <Volume2 className="size-5 text-muted" aria-hidden />
-          <Button variant="secondary" size="sm" onClick={playTestTone}>
-            Play test sound
-          </Button>
-          <input type="range" min={0.2} max={1} step={0.05} value={volume} onChange={(e) => setVolume(Number(e.target.value))} aria-label="Volume" className="w-40 accent-brand" />
+        <div className="mt-6 border border-exam-line px-5 py-4">
+          <p className="font-bold">Sound check</p>
+          <p className="mt-1 text-[0.92em]">Put on your headphones and play the sound. Change the volume until you can hear it clearly.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-4">
+            <ExamButton variant="outline" onClick={playTestTone}>
+              <Play className="size-4" aria-hidden /> Play sound
+            </ExamButton>
+            <VolumeControl value={volume} onChange={setVolume} />
+          </div>
         </div>
       </IntroScreen>
     );
   }
 
   const partData = parts.find((p) => p.number === part) ?? parts[0];
+  const first = partData.groups[0].questions[0].number;
+  const last = partData.groups[partData.groups.length - 1].questions.at(-1)!.number;
   const unanswered = allQs.filter((q) => !answers[q.n]?.trim()).length;
   const isAudio = step?.kind === "audio";
+  const answered = (n: number) => !!answers[n]?.trim();
+  const mmss = `${Math.floor(stepLeft / 60)}:${String(stepLeft % 60).padStart(2, "0")}`;
+
+  const status = !step ? null : step.kind === "audio" ? (
+    <ExamStatus>
+      <Volume2 className={paused ? "size-4" : "size-4 animate-pulse"} aria-hidden /> {paused ? "Recording paused" : `Recording playing · Part ${step.part}`}
+    </ExamStatus>
+  ) : step.kind === "read" ? (
+    <ExamStatus>
+      <Headphones className="size-4" aria-hidden /> Reading time · {mmss}
+    </ExamStatus>
+  ) : (
+    <ExamStatus>
+      <b className={stepLeft <= 60 ? "text-bad" : ""}>Checking time · {mmss} left</b>
+    </ExamStatus>
+  );
+
+  const practiceControls = practice && (
+    <div className="flex items-center gap-1.5">
+      {isAudio && (
+        <>
+          <ExamButton variant="outline" className="px-3 py-1.5" onClick={() => (audioRef.current?.paused ? void audioRef.current.play() : audioRef.current?.pause())}>
+            {paused ? <Play className="size-4" aria-hidden /> : <Pause className="size-4" aria-hidden />}
+            {paused ? "Play" : "Pause"}
+          </ExamButton>
+          <ExamButton variant="outline" className="px-3 py-1.5" onClick={() => audioRef.current && (audioRef.current.currentTime = 0)}>
+            <RotateCcw className="size-4" aria-hidden /> Replay
+          </ExamButton>
+        </>
+      )}
+      <ExamButton variant="outline" className="px-3 py-1.5" onClick={next}>
+        <SkipForward className="size-4" aria-hidden /> Skip
+      </ExamButton>
+    </div>
+  );
 
   return (
-    <div className="flex h-screen flex-col bg-bg">
-      <ExamHeader skill="listening" title={practice ? "Listening practice" : "Listening"} left={null} practice={practice} right={practice ? <ElapsedClock start={t0} /> : null} />
+    <ExamShell
+      timer={status}
+      tools={<VolumeControl value={volume} onChange={setVolume} />}
+      instructions={{ heading: `Part ${partData.number}`, text: step?.part === partData.number ? step.label : `Listen and answer questions ${first}–${last}.`, aside: practiceControls }}
+      footer={
+        <ExamNav
+          parts={parts.map((p) => ({ number: p.number, label: `Part ${p.number}`, questions: allQs.filter((q) => q.group === p.number).map((q) => q.n) }))}
+          part={part}
+          current={nav.current}
+          answered={answered}
+          review={flags}
+          onPart={nav.goPart}
+          onQuestion={nav.go}
+          onToggleReview={() =>
+            setFlags((f) => {
+              const x = new Set(f);
+              if (x.has(nav.current)) x.delete(nav.current);
+              else x.add(nav.current);
+              return x;
+            })
+          }
+          onPrev={() => nav.step(-1)}
+          onNext={() => nav.step(1)}
+          onSubmit={() => setConfirm(true)}
+          submitLabel={practice ? "Finish" : "Submit"}
+        />
+      }
+    >
       <audio ref={audioRef} onEnded={next} onPause={() => isAudio && audioRef.current && !audioRef.current.ended && setPaused(true)} onPlay={() => setPaused(false)} />
-
-      <div className="flex flex-wrap items-center gap-4 border-b border-line bg-listening/5 px-5 py-2.5 text-sm" style={{ background: "color-mix(in srgb, var(--color-listening) 8%, white)" }}>
-        <span key={stepIdx} className="fade-in flex items-center gap-2 font-medium" style={{ color: "var(--color-listening)" }}>
-          {isAudio ? <Volume2 className="size-4 animate-pulse" aria-hidden /> : <Headphones className="size-4" aria-hidden />}
-          {step?.label}
-        </span>
-        {step && step.kind !== "audio" && (
-          <span className="rounded-md bg-white px-2 py-0.5 font-mono font-semibold tabular-nums" role="timer">
-            {Math.floor(stepLeft / 60)}:{String(stepLeft % 60).padStart(2, "0")}
-          </span>
-        )}
-        <div className="ml-auto flex items-center gap-3">
-          {practice && isAudio && (
-            <>
-              <Button size="sm" variant="secondary" onClick={() => (audioRef.current?.paused ? void audioRef.current.play() : audioRef.current?.pause())}>
-                {paused ? <Play className="size-4" aria-hidden /> : <Pause className="size-4" aria-hidden />}
-                {paused ? "Play" : "Pause"}
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => audioRef.current && (audioRef.current.currentTime = 0)}>
-                Replay
-              </Button>
-            </>
+      <div className="h-full overflow-y-auto" {...nav.zone}>
+        <div data-hl-zone className="x-content mx-auto max-w-4xl px-7 py-6">
+          {playErr && (
+            <div className="mb-4">
+              <ErrorBox error={playErr} />
+            </div>
           )}
-          {practice && (
-            <Button size="sm" variant="secondary" onClick={next}>
-              <SkipForward className="size-4" aria-hidden /> Skip
-            </Button>
-          )}
-          <label className="flex items-center gap-2 text-xs text-muted">
-            <Volume2 className="size-4" aria-hidden />
-            <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => setVolume(Number(e.target.value))} aria-label="Volume" className="w-24 accent-brand" />
-          </label>
-        </div>
-      </div>
-      {playErr && <div className="px-5 pt-2"><ErrorBox error={playErr} /></div>}
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
-        <div className="mx-auto max-w-3xl space-y-5">
-          <div>
-            <h2 className="text-xl font-semibold">Part {partData.number}</h2>
-            <p className="text-sm text-muted">
-              Questions {partData.groups[0].questions[0].number}–{partData.groups[partData.groups.length - 1].questions.at(-1)!.number} · You will hear {partData.context}.
-            </p>
-          </div>
-          {partData.groups.map((g) => (
-            <QuestionGroupView
-              key={g.id}
-              group={g}
-              answers={answers}
-              onChange={(n, v) => setAnswers((a) => ({ ...a, [n]: v }))}
-              flagged={flags}
-              onFlag={(n) =>
-                setFlags((f) => {
-                  const x = new Set(f);
-                  if (x.has(n)) x.delete(n);
-                  else x.add(n);
-                  return x;
-                })
-              }
-            />
+          {parts.map((p) => (
+            <div key={p.number} className={p.number === part ? "space-y-9" : "hidden"}>
+              {p.groups.map((g) => (
+                <QuestionGroupView key={g.id} group={g} answers={answers} current={nav.current} onChange={(q, v) => setAnswers((a) => ({ ...a, [q]: v }))} />
+              ))}
+            </div>
           ))}
         </div>
       </div>
-
-      <QuestionPalette
-        items={allQs}
-        answered={(n) => !!answers[n]?.trim()}
-        flagged={flags}
-        currentGroup={part}
-        groupLabel="Part"
-        onGroup={setPart}
-        onJump={(n, g) => {
-          setPart(g);
-          setTimeout(() => document.getElementById(`q-${n}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
-        }}
-      >
-        <Button className={clsx(!practice && step?.kind !== "check" && "opacity-70")} onClick={() => setConfirm(true)}>
-          {practice ? "Finish" : "Submit"}
-        </Button>
-      </QuestionPalette>
       {confirm && <SubmitDialog unanswered={unanswered} flagged={flags.size} busy={busy} practice={practice} onCancel={() => setConfirm(false)} onConfirm={submit} />}
-    </div>
+    </ExamShell>
   );
 }
-

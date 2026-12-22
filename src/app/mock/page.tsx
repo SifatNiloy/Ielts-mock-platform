@@ -6,7 +6,7 @@ import { api, ApiError, runJob, useApi, useJob, useProfile, type TestSummary } f
 import { bandLabel } from "@/lib/bands";
 import type { Attempt, Module, Skill } from "@/lib/types";
 import { SKILLS } from "@/lib/types";
-import { Badge, Button, Card, Empty, ErrorBox, PageHeader, SKILL_COLOR, SkillDot, Spinner } from "@/components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, PageHeader, SKILL_COLOR, SkillDot, Spinner, Tabs } from "@/components/ui";
 
 const TIMES: Record<Skill, string> = { listening: "30 min + 2 min", reading: "60 min", writing: "60 min", speaking: "11–14 min" };
 const DESC: Record<Skill, string> = {
@@ -95,16 +95,19 @@ export default function MockPage() {
   return (
     <div>
       <PageHeader
-        title="Mock tests"
+        eyebrow="Exam practice" title="Mock tests"
         subtitle="Exam-realistic tests with the official timing, question types and band scoring. Take a full test (Listening → Reading → Writing → Speaking) or one section at a time."
         actions={
-          <div className="inline-flex rounded-xl border border-line-strong bg-surface p-1" role="group" aria-label="Test module">
-            {(["academic", "general"] as Module[]).map((m) => (
-              <button key={m} onClick={() => setModule(m)} aria-pressed={module === m} className={`rounded-lg px-4 py-1.5 text-sm font-medium ${module === m ? "bg-brand text-white" : "text-muted hover:text-ink"}`}>
-                {m === "academic" ? "Academic" : "General Training"}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            variant="pill"
+            label="Test module"
+            value={module}
+            onChange={setModule}
+            items={[
+              { value: "academic" as Module, label: "Academic" },
+              { value: "general" as Module, label: "General Training" },
+            ]}
+          />
         }
       />
       {error && <div className="mb-4"><ErrorBox error={error.message} details={error.details} /></div>}
@@ -115,14 +118,14 @@ export default function MockPage() {
             <h2 className="text-lg font-semibold">Full mock test</h2>
             <p className="flex items-center gap-1.5 text-sm text-muted"><Clock className="size-4" aria-hidden /> About 2 hours 45 minutes in total · same order as the real exam</p>
           </div>
-          <Button size="lg" loading={busy} disabled={tests.loading} onClick={() => void start([...SKILLS], "full", choice)}>
-            <Play className="size-4" aria-hidden /> Start full mock
+          <Button size="lg" className="sheen" loading={busy} disabled={tests.loading} onClick={() => void start([...SKILLS], "full", choice)}>
+            <Play className="size-4 transition-transform duration-200 group-hover/btn:scale-110" aria-hidden /> Start full mock
           </Button>
         </div>
         {busy && status && <div className="mb-4"><Spinner label={`${status} (new tests take 1–3 minutes to write)`} /></div>}
         <div className="stagger grid gap-3 md:grid-cols-2">
           {SKILLS.map((s) => (
-            <div key={s} className="rounded-xl border border-line p-4">
+            <div key={s} className="glow rounded-md border border-line p-4">
               <div className="mb-2 flex items-center justify-between">
                 <p className="flex items-center gap-2 font-medium capitalize"><SkillDot skill={s} /> {s}</p>
                 <span className="text-xs text-muted">{TIMES[s]}</span>
@@ -132,7 +135,7 @@ export default function MockPage() {
                 disabled={busy}
                 onChange={(e) => setChoice((c) => ({ ...c, [s]: e.target.value }))}
                 aria-label={`${s} test`}
-                className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
+                className="w-full cursor-pointer rounded-[5px] border border-line-strong bg-surface px-3 py-2 text-sm transition-colors hover:border-brand/60 focus:border-brand"
               >
                 {available[s].map((t) => (
                   <option key={t.id} value={t.id}>{t.source === "seed" ? "★ " : ""}{t.title}</option>
@@ -146,20 +149,14 @@ export default function MockPage() {
       </Card>
 
       <h2 className="mb-3 text-lg font-semibold">Single-section tests</h2>
-      <div className="mb-4 flex gap-1 border-b border-line">
-        {SKILLS.map((s) => (
-          <button key={s} onClick={() => setTab(s)} aria-pressed={tab === s} className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium capitalize ${tab === s ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"}`}>
-            <SkillDot skill={s} /> {s}
-          </button>
-        ))}
-      </div>
+      <Tabs className="mb-4" label="Skill" value={tab} onChange={setTab} items={SKILLS.map((s) => ({ value: s, label: <><SkillDot skill={s} /> {s}</> }))} />
 
       {tests.loading ? <Spinner /> : (
         <div key={tab} className="stagger space-y-2">
           {available[tab].length === 0 && <Empty title={`No ${tab} tests yet`}>Generate one below.</Empty>}
           {available[tab].map((t) => (
-            <Card key={t.id} className="flex flex-wrap items-center gap-4 p-4">
-              <span className="h-10 w-1 rounded-full" style={{ background: SKILL_COLOR[t.skill] }} aria-hidden />
+            <Card key={t.id} className="glow group flex flex-wrap items-center gap-4 p-4">
+              <span className="h-10 w-1 rounded-full transition-[height,width] duration-300 group-hover:h-12 group-hover:w-1.5" style={{ background: SKILL_COLOR[t.skill] }} aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{t.title}</p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -197,7 +194,7 @@ export default function MockPage() {
               </p>
             )}
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <select value={stock} onChange={(e) => setStock(Number(e.target.value))} aria-label="How many tests" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
+              <select value={stock} onChange={(e) => setStock(Number(e.target.value))} aria-label="How many tests" className="cursor-pointer rounded-[5px] border border-line-strong bg-surface px-3 py-2 text-sm transition-colors hover:border-brand/60">
                 {[1, 3, 5, 10].map((n) => <option key={n} value={n}>{n} test{n > 1 ? "s" : ""}</option>)}
               </select>
               <Button loading={stockJob.running} onClick={() => void stockJob.start("/api/tests", { kind: "mock", skill: tab, module, count: stock, withAudio: tab === "listening" })}>

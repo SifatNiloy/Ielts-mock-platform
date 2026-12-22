@@ -6,7 +6,7 @@ export function MapView({ map, caption, hideMarkers }: { map: MapSpec; caption?:
   const H = 70;
   return (
     <figure className="w-full">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full rounded-xl border border-line-strong bg-[#f8faf4]" role="img" aria-label={map.title ?? caption ?? "Map"}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full rounded-md border border-line-strong bg-[#f8faf4]" role="img" aria-label={map.title ?? caption ?? "Map"}>
         <defs>
           <pattern id="mapgrid" width="10" height="10" patternUnits="userSpaceOnUse">
             <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#e5eadb" strokeWidth="0.25" />

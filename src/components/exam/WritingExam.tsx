@@ -1,11 +1,9 @@
 "use client";
-import clsx from "clsx";
 import { useCallback, useState } from "react";
 import { countWords } from "@/lib/scoring";
 import type { TestRecord, WritingContent } from "@/lib/types";
-import { Button } from "../ui";
 import { VisualView } from "../VisualView";
-import { ElapsedClock, ExamHeader, IntroScreen, SubmitDialog, useAutosave, useCountdown, type SectionProps } from "./common";
+import { ElapsedClock, ExamNav, ExamShell, ExamTimer, IntroScreen, SplitPane, SubmitDialog, useAutosave, useCountdown, type SectionProps } from "./common";
 
 export function WritingExam({ test, practice, initial, onSubmit, onSave, onStart }: SectionProps & { test: TestRecord }) {
   const content = test.content as WritingContent;
@@ -28,17 +26,23 @@ export function WritingExam({ test, practice, initial, onSubmit, onSave, onStart
   const left = useCountdown(deadline, () => !practice && void submit());
 
   if (!started) {
+    const both = tasks.length > 1;
     return (
       <IntroScreen
-        skill="writing"
-        heading={practice ? `Writing practice · Task ${tasks[0].number}` : "Academic Writing"}
-        minutes={Math.round(totalSec / 60)}
-        rules={[
-          tasks.length > 1 ? "There are 2 tasks. Task 2 contributes twice as much as Task 1 to your Writing score." : `Task ${tasks[0].number}: aim for at least ${tasks[0].minWords} words.`,
-          tasks.length > 1 ? "You should spend about 20 minutes on Task 1 (at least 150 words) and 40 minutes on Task 2 (at least 250 words)." : `You should spend about ${tasks[0].minutes} minutes on this task.`,
-          "Answers shorter than the minimum word count are penalised. Write in full sentences — notes or bullet points are not acceptable.",
-          "There is no spell-check, exactly like the real exam. The word count is displayed as you type.",
-          "Your response is assessed on Task Achievement/Response, Coherence & Cohesion, Lexical Resource and Grammatical Range & Accuracy.",
+        heading={practice ? `Writing practice · Task ${tasks[0].number}` : "IELTS Writing"}
+        time={both ? "1 hour" : `${tasks[0].minutes} minutes`}
+        instructions={both ? ["Answer both parts.", "You can change your answers at any time during the test."] : ["Answer the task.", "You can change your answer at any time."]}
+        information={
+          both
+            ? ["There are two parts in this test.", "Part 2 contributes twice as much as Part 1 to the writing score.", "The clock at the top of the screen shows how much time is left."]
+            : [`You should spend about ${tasks[0].minutes} minutes on this task and write at least ${tasks[0].minWords} words.`]
+        }
+        notes={[
+          both ? "Spend about 20 minutes on Part 1 (at least 150 words) and 40 minutes on Part 2 (at least 250 words)." : "Answers shorter than the minimum are penalised.",
+          "Write in full sentences. Notes and bullet points lose marks.",
+          "There is no spell-check, as in the real test. The word count is shown under the answer box.",
+          "Click Part 1 or Part 2 at the bottom of the screen to move between the tasks.",
+          "The AI examiner marks task achievement / response, coherence and cohesion, vocabulary, and grammar.",
         ]}
         onStart={async () => {
           const at = new Date(await onStart()).getTime();
@@ -46,7 +50,6 @@ export function WritingExam({ test, practice, initial, onSubmit, onSave, onStart
           setDeadline(at + totalSec * 1000);
           setStarted(true);
         }}
-        startLabel="Start Writing"
       />
     );
   }
@@ -54,48 +57,52 @@ export function WritingExam({ test, practice, initial, onSubmit, onSave, onStart
   const task = tasks.find((t) => t.number === cur) ?? tasks[0];
   const text = texts[task.number] ?? "";
   const wc = countWords(text);
-  const under = wc < task.minWords;
+  const partNo = (n: number) => (tasks.length > 1 ? tasks.findIndex((t) => t.number === n) + 1 : n);
 
   return (
-    <div className="flex h-screen flex-col bg-bg">
-      <ExamHeader skill="writing" title={practice ? "Writing practice" : "Academic Writing"} left={left} total={totalSec} practice={practice} right={practice ? <ElapsedClock start={t0} /> : null} warnAt={600} />
-      <div className="flex gap-1 border-b border-line bg-surface px-4 py-2">
-        {tasks.map((t) => (
-          <button key={t.number} type="button" onClick={() => setCur(t.number)} className={clsx("rounded-lg px-4 py-1.5 text-sm font-medium", t.number === cur ? "bg-ink text-white" : "text-muted hover:bg-bg")}>
-            Task {t.number}
-            <span className="ml-2 text-xs opacity-70">{countWords(texts[t.number] ?? "")} words</span>
-          </button>
-        ))}
-        <div className="ml-auto">
-          <Button onClick={() => setConfirm(true)}>{practice ? "Finish" : "Submit"}</Button>
-        </div>
-      </div>
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-2">
-        <div className="min-h-0 overflow-y-auto border-r border-line bg-surface px-8 py-6">
-          <p className="mb-3 font-sans text-sm font-semibold text-muted">
-            WRITING TASK {task.number} — You should spend about {task.minutes} minutes on this task.
-          </p>
-          <div className="exam-text whitespace-pre-line">{task.prompt}</div>
-          {task.visuals?.map((v, i) => <VisualView key={i} spec={v} />)}
-        </div>
-        <div className="flex min-h-0 flex-col px-6 py-5">
-          <textarea
-            key={task.number}
-            value={text}
-            onChange={(e) => setTexts((t) => ({ ...t, [task.number]: e.target.value }))}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="off"
-            aria-label={`Your answer for Task ${task.number}`}
-            placeholder="Type your answer here…"
-            className="exam-text min-h-0 flex-1 resize-none rounded-xl border border-line-strong bg-white p-5 outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+    <ExamShell
+      timer={practice ? <ElapsedClock start={t0} /> : <ExamTimer left={left} />}
+      instructions={{ heading: `Part ${partNo(task.number)}`, text: `You should spend about ${task.minutes} minutes on this task. Write at least ${task.minWords} words.` }}
+      footer={
+        <ExamNav
+          parts={tasks.map((t) => ({ number: t.number, label: `Part ${partNo(t.number)}`, questions: [], extra: `${countWords(texts[t.number] ?? "")} words` }))}
+          part={cur}
+          onPart={(p) => setCur(p as typeof cur)}
+          onSubmit={() => setConfirm(true)}
+          submitLabel={practice ? "Finish" : "Submit"}
+        />
+      }
+    >
+      <div className="h-full px-4 pb-3 pt-3">
+        <div className="h-full border border-exam-line">
+          <SplitPane
+            leftLabel="Writing task"
+            rightLabel="Your answer"
+            left={
+              <div data-hl-zone className="x-content px-7 py-6">
+                <div className="whitespace-pre-line">{task.prompt}</div>
+                {task.visuals?.map((v, i) => <VisualView key={i} spec={v} />)}
+              </div>
+            }
+            right={
+              <div className="flex h-full min-h-80 flex-col px-5 py-5">
+                <textarea
+                  key={task.number}
+                  value={text}
+                  onChange={(e) => setTexts((t) => ({ ...t, [task.number]: e.target.value }))}
+                  spellCheck={false}
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  aria-label={`Your answer for part ${partNo(task.number)}`}
+                  className="x-content min-h-0 flex-1 resize-none border border-exam-fg bg-exam-input p-4 text-exam-fg outline-none focus:border-2 focus:border-exam-accent"
+                />
+                <p className="mt-2 text-right text-[15px] tabular-nums" aria-live="polite">
+                  Words: <b>{wc}</b>
+                  {practice && wc < task.minWords && <span className="text-exam-muted"> (minimum {task.minWords})</span>}
+                </p>
+              </div>
+            }
           />
-          <div className="mt-2 flex items-center justify-between text-sm">
-            <span className={clsx("font-medium tabular-nums", under ? "text-warn" : "text-good")}>
-              Word count: {wc} {under ? `(minimum ${task.minWords})` : "✓"}
-            </span>
-            <span className="text-xs text-muted">Autosaved</span>
-          </div>
         </div>
       </div>
       {confirm && (
@@ -104,10 +111,11 @@ export function WritingExam({ test, practice, initial, onSubmit, onSave, onStart
           flagged={0}
           busy={busy}
           practice={practice}
+          unit="part"
           onCancel={() => setConfirm(false)}
           onConfirm={submit}
         />
       )}
-    </div>
+    </ExamShell>
   );
 }

@@ -38,7 +38,7 @@ two Writing tests, two Speaking tests. Everything else is generated on demand (a
 
 - **Locally**, leave the sign-in settings in `.env` empty and the app opens directly.
 - **On a server**, sign-in is required: Google sign-in through Firebase, limited to the emails in `ALLOWED_EMAILS`. Every page and API route checks the session (`src/proxy.ts`). A production server with missing sign-in settings refuses all requests instead of running open.
-- **To host it**, follow [DEPLOY.md](DEPLOY.md), which covers a RackNerd VPS with Caddy for HTTPS, pm2 and nightly backups.
+- **To host it**, use the deployment guide (`DEPLOY.md`, kept locally and not in the repo). It covers a RackNerd VPS with Caddy for HTTPS, pm2 and nightly backups.
 
 ## Unlimited tests
 

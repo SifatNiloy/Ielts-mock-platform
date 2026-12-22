@@ -1,35 +1,128 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-exam: Arial, "Helvetica Neue", Helvetica, sans-serif;
   --font-serif: "Georgia", "Times New Roman", serif;
   --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
 
-  --color-bg: #f5f6fa;
+  --color-bg: #f2f4f7;
   --color-surface: #ffffff;
-  --color-ink: #121826;
-  --color-muted: #5b6475;
-  --color-faint: #8b93a5;
-  --color-line: #e3e6ee;
-  --color-line-strong: #cdd2de;
+  --color-ink: #1a1d23;
+  --color-muted: #586170;
+  --color-faint: #8a929e;
+  --color-line: #dce0e6;
+  --color-line-strong: #c2c8d0;
 
-  --color-brand: #3d3fd1;
-  --color-brand-600: #3234b8;
-  --color-brand-50: #eef0ff;
-  --color-brand-100: #dfe2ff;
+  /* navy, the main colour; red is only a thin accent */
+  --color-brand: #173f73;
+  --color-brand-600: #0f2f59;
+  --color-brand-50: #edf2f9;
+  --color-brand-100: #d5e1f0;
+  --color-accent: #c8102e;
 
-  --color-good: #12805c;
-  --color-good-bg: #e6f5ee;
-  --color-bad: #c42b3a;
-  --color-bad-bg: #fdeceb;
-  --color-warn: #a86400;
-  --color-warn-bg: #fff4dc;
+  --color-good: #17784c;
+  --color-good-bg: #e6f4ec;
+  --color-bad: #b42318;
+  --color-bad-bg: #fdecea;
+  --color-warn: #965a00;
+  --color-warn-bg: #fff3d6;
   --color-hl: #fff2a8;
 
   --color-listening: #257de0;
   --color-reading: #f47230;
   --color-writing: #00b894;
   --color-speaking: #f2a600;
+
+  /* Exam screen colours: they follow the contrast option (see .exam-ct-*) */
+  --color-exam-bg: var(--x-bg);
+  --color-exam-fg: var(--x-fg);
+  --color-exam-muted: var(--x-muted);
+  --color-exam-line: var(--x-line);
+  --color-exam-soft: var(--x-soft);
+  --color-exam-accent: var(--x-accent);
+  --color-exam-accent-soft: var(--x-accent-soft);
+  --color-exam-accent-fg: var(--x-accent-fg);
+  --color-exam-btn: var(--x-btn);
+  --color-exam-btn-fg: var(--x-btn-fg);
+  --color-exam-input: var(--x-input);
+}
+
+:root {
+  --x-bg: #ffffff;
+  --x-fg: #111111;
+  --x-muted: #4b5058;
+  --x-line: #c4c9cf;
+  --x-soft: #f0f2f4;
+  --x-accent: #1d5fbf;
+  --x-accent-soft: #e3edfb;
+  --x-accent-fg: #ffffff;
+  --x-btn: #1f2328;
+  --x-btn-fg: #ffffff;
+  --x-input: #ffffff;
+  --x-fs: 16px;
+}
+.exam-ct-wob {
+  --x-bg: #000000;
+  --x-fg: #ffffff;
+  --x-muted: #d2d2d2;
+  --x-line: #8a8a8a;
+  --x-soft: #1a1a1a;
+  --x-accent: #5aa9ff;
+  --x-accent-soft: #10263f;
+  --x-accent-fg: #000000;
+  --x-btn: #ffffff;
+  --x-btn-fg: #000000;
+  --x-input: #000000;
+}
+.exam-ct-yob {
+  --x-bg: #000000;
+  --x-fg: #ffe94d;
+  --x-muted: #eadb52;
+  --x-line: #a89a2a;
+  --x-soft: #181600;
+  --x-accent: #ffe94d;
+  --x-accent-soft: #2b2700;
+  --x-accent-fg: #000000;
+  --x-btn: #ffe94d;
+  --x-btn-fg: #000000;
+  --x-input: #000000;
+}
+.exam-fs-1 { --x-fs: 16px; }
+.exam-fs-2 { --x-fs: 19px; }
+.exam-fs-3 { --x-fs: 23px; }
+
+.exam {
+  background: var(--x-bg);
+  color: var(--x-fg);
+  font-family: var(--font-exam);
+  color-scheme: light;
+}
+.exam-ct-wob, .exam-ct-yob { color-scheme: dark; }
+/* Text inside the panes scales with the text-size option. */
+.x-content {
+  font-family: var(--font-exam);
+  font-size: var(--x-fs);
+  line-height: 1.6;
+}
+.x-passage p { margin-bottom: 1em; }
+.x-gap::placeholder {
+  color: var(--x-fg);
+  opacity: 0.8;
+  font-weight: 700;
+  text-align: center;
+}
+.x-gap:focus::placeholder { opacity: 0.35; }
+
+/* Highlights and notes are drawn with the CSS Custom Highlight API, so React-managed text is never altered. */
+::highlight(exam-hl) {
+  background-color: #ffe45c;
+  color: #000000;
+}
+::highlight(exam-note) {
+  background-color: #a9d8ff;
+  color: #000000;
+  text-decoration: underline dotted #0b4f8a;
 }
 
 html,
@@ -53,13 +146,14 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 2px;
 }
+.exam :focus-visible { outline-color: var(--x-accent); }
 
 .exam-text {
-  font-family: var(--font-serif);
-  font-size: 16.5px;
-  line-height: 1.75;
+  font-family: var(--font-exam);
+  font-size: 16px;
+  line-height: 1.65;
 }
 
 mark.hl {
@@ -80,30 +174,30 @@ mark.hl {
   animation: pulse-ring 1.4s ease-out infinite;
 }
 
-/* ───────── Motion ───────── */
+/* ───────── Motion (app pages only; the exam screens stay still, like the real test) ───────── */
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes rise {
-  from { opacity: 0; transform: translateY(14px); }
+  from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes scale-in {
-  from { opacity: 0; transform: scale(0.94) translateY(6px); }
+  from { opacity: 0; transform: scale(0.95) translateY(6px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes pop {
-  0% { opacity: 0; transform: scale(0.6); }
-  60% { transform: scale(1.08); }
+  0% { opacity: 0; transform: scale(0.85); }
+  60% { opacity: 1; transform: scale(1.04); }
   100% { opacity: 1; transform: none; }
 }
 @keyframes slide-left {
-  from { opacity: 0; transform: translateX(-10px); }
+  from { opacity: 0; transform: translateX(-12px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes slide-right {
-  from { opacity: 0; transform: translateX(10px); }
+  from { opacity: 0; transform: translateX(12px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes bar-grow {
@@ -130,21 +224,34 @@ mark.hl {
   0%, 100% { box-shadow: 0 0 0 0 rgba(196, 43, 58, 0.55); }
   50% { box-shadow: 0 0 0 8px rgba(196, 43, 58, 0); }
 }
+@keyframes flicker {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(1.12) rotate(-6deg); }
+  50% { transform: scale(0.96) rotate(3deg); }
+  75% { transform: scale(1.08) rotate(-2deg); }
+}
+@keyframes drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(40px, -30px) scale(1.08); }
+  66% { transform: translate(-30px, 25px) scale(0.95); }
+}
 
-.fade-in { animation: fade-in 0.28s ease-out backwards; }
-.rise { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
-.scale-in { animation: scale-in 0.22s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
-.pop { animation: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
-.slide-left { animation: slide-left 0.3s ease-out backwards; }
-.slide-right { animation: slide-right 0.3s ease-out backwards; }
+.fade-in { animation: fade-in 0.35s ease-out backwards; }
+.rise { animation: rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.scale-in { animation: scale-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.pop { animation: pop 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.slide-left { animation: slide-left 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.slide-right { animation: slide-right 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 .backdrop-in { animation: backdrop-in 0.2s ease-out backwards; }
-.page-in { animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
-.bar-grow { transform-origin: left center; animation: bar-grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.page-in { animation: fade-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.bar-grow { transform-origin: left center; animation: bar-grow 1s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 .timer-urgent { animation: timer-urgent 1s ease-in-out infinite; }
 .check-draw { stroke-dasharray: 30; animation: draw-check 0.6s 0.15s ease-out backwards; }
+.flicker { transform-origin: 50% 90%; animation: flicker 2.4s ease-in-out infinite; }
+.drift { animation: drift 22s ease-in-out infinite; }
 
 /* children of .stagger rise in one after another */
-.stagger > * { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.stagger > * { animation: rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 .stagger > *:nth-child(1) { animation-delay: 0ms; }
 .stagger > *:nth-child(2) { animation-delay: 60ms; }
 .stagger > *:nth-child(3) { animation-delay: 120ms; }
@@ -155,16 +262,41 @@ mark.hl {
 .stagger > *:nth-child(8) { animation-delay: 420ms; }
 .stagger > *:nth-child(n + 9) { animation-delay: 480ms; }
 
-/* interactive surfaces */
-.lift { transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
-.lift:hover { transform: translateY(-3px); box-shadow: 0 10px 24px -12px rgba(18, 24, 38, 0.22); }
-.lift:active { transform: translateY(-1px); }
+/* Clickable cards: lift a little and cast a soft shadow. Hover effects only on devices with a mouse. */
+.lift { transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, border-color 0.2s ease, background-color 0.2s ease; }
+.glow { transition: box-shadow 0.25s ease, border-color 0.2s ease; }
+@media (hover: hover) {
+  .lift:hover { transform: translateY(-3px); box-shadow: 0 14px 28px -16px rgba(23, 63, 115, 0.38); border-color: var(--color-brand-100); }
+  .glow:hover { box-shadow: 0 10px 24px -16px rgba(23, 63, 115, 0.35); border-color: var(--color-line-strong); }
+}
+.lift:active { transform: translateY(-1px) scale(0.99); }
+
+/* A light sweep across a main button on hover. */
+.sheen { position: relative; overflow: hidden; isolation: isolate; }
+.sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.28) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (hover: hover) {
+  .sheen:hover::after { transform: translateX(120%); }
+}
+
+/* Sliding indicator under the active tab or nav link (positioned by useIndicator). */
+.ind { position: absolute; left: 0; pointer-events: none; opacity: 0; }
+.ind-line { bottom: -1px; height: 3px; border-radius: 2px 2px 0 0; background: var(--color-brand); }
+.ind-pill { top: 4px; bottom: 4px; border-radius: 4px; background: var(--color-brand); box-shadow: 0 4px 10px -6px rgba(23, 63, 115, 0.6); }
+.ind-ready { transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), width 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease; }
 
 .skeleton {
   background: linear-gradient(90deg, #eceef4 25%, #f6f7fb 50%, #eceef4 75%);
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
-  border-radius: 12px;
+  border-radius: 6px;
 }
 
 .dots span { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 9999px; background: var(--color-muted); animation: dot-bounce 1.1s infinite; }
@@ -192,6 +324,6 @@ mark.hl {
 .prose-ai ol { list-style: decimal; padding-left: 1.25rem; margin: 0.4rem 0; }
 .prose-ai li { margin: 0.2rem 0; }
 .prose-ai a { color: var(--color-brand); text-decoration: underline; }
-.prose-ai code { background: var(--color-brand-50); padding: 0 0.3rem; border-radius: 4px; font-size: 0.9em; }
-.prose-ai blockquote { margin: 0.6rem 0; padding: 0.55rem 0.8rem; border-left: 3px solid var(--color-warn); background: var(--color-warn-bg); border-radius: 0 8px 8px 0; }
+.prose-ai code { background: var(--color-bg); padding: 0 0.3rem; border-radius: 3px; font-size: 0.9em; }
+.prose-ai blockquote { margin: 0.6rem 0; padding: 0.55rem 0.8rem; border-left: 3px solid var(--color-brand); background: var(--color-brand-50); border-radius: 0 4px 4px 0; }
 .prose-ai a { font-weight: 600; text-underline-offset: 2px; }

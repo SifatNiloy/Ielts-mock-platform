@@ -89,8 +89,8 @@ export default function ProgressPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Progress" subtitle="Every test and drill you finish is tracked here, so you can see exactly where your band is rising and where marks are still being lost." />
+    <div className="stagger space-y-6">
+      <PageHeader eyebrow="Your results" title="Progress" subtitle="Every test and drill you finish is tracked here, so you can see exactly where your band is rising and where marks are still being lost." />
 
       <div className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
@@ -128,11 +128,11 @@ export default function ProgressPage() {
                     cursor={{ stroke: "#9c9c9c", strokeDasharray: "3 3" }}
                     formatter={(v, name) => [bandLabel(Number(v)), String(name)]}
                     labelFormatter={(_, p) => (p?.[0]?.payload?.date as string) ?? ""}
-                    contentStyle={{ borderRadius: 10, border: "1px solid #e3e6ee", fontSize: 13 }}
+                    contentStyle={{ borderRadius: 4, border: "1px solid #e3e6ee", fontSize: 13 }}
                   />
                   <Legend verticalAlign="top" height={30} iconType="plainline" formatter={(v) => <span style={{ color: "#191919", fontSize: 13, textTransform: "capitalize" }}>{v}</span>} />
                   {SKILLS.map((s) => (
-                    <Line key={s} dataKey={s} name={s} stroke={SKILL_COLOR[s]} strokeWidth={2} connectNulls dot={{ r: 4, fill: SKILL_COLOR[s], stroke: "#fff", strokeWidth: 2 }} activeDot={{ r: 6, stroke: "#fff", strokeWidth: 2 }} isAnimationActive={false} />
+                    <Line key={s} dataKey={s} name={s} stroke={SKILL_COLOR[s]} strokeWidth={2} connectNulls dot={{ r: 4, fill: SKILL_COLOR[s], stroke: "#fff", strokeWidth: 2 }} activeDot={{ r: 6, stroke: "#fff", strokeWidth: 2 }} animationDuration={1100} animationEasing="ease-out" />
                   ))}
                 </LineChart>
               </ResponsiveContainer>
@@ -154,8 +154,8 @@ export default function ProgressPage() {
                       <CartesianGrid stroke={GRID} horizontal={false} />
                       <XAxis type="number" domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: TEXT2 }} tickLine={false} axisLine={false} />
                       <YAxis type="category" dataKey="name" width={170} tick={{ fontSize: 12, fill: "#191919" }} tickLine={false} axisLine={false} />
-                      <Tooltip cursor={{ fill: "#f5f6fa" }} formatter={(v, _n, p) => [`${v}% (${p.payload.n} questions)`, p.payload.skill]} contentStyle={{ borderRadius: 10, border: "1px solid #e3e6ee", fontSize: 13 }} />
-                      <Bar dataKey="accuracy" fill={BLUE} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false}>
+                      <Tooltip cursor={{ fill: "#f5f6fa" }} formatter={(v, _n, p) => [`${v}% (${p.payload.n} questions)`, p.payload.skill]} contentStyle={{ borderRadius: 4, border: "1px solid #e3e6ee", fontSize: 13 }} />
+                      <Bar dataKey="accuracy" fill={BLUE} radius={[0, 4, 4, 0]} barSize={16} animationDuration={900} animationEasing="ease-out">
                         <LabelList dataKey="accuracy" position="right" formatter={(v: unknown) => `${v}%`} style={{ fontSize: 12, fill: "#191919" }} />
                       </Bar>
                     </BarChart>
@@ -179,8 +179,8 @@ export default function ProgressPage() {
                       <XAxis type="number" domain={[0, 9]} ticks={[0, 3, 5, 7, 9]} tick={{ fontSize: 11, fill: TEXT2 }} tickLine={false} axisLine={false} />
                       <YAxis type="category" dataKey="name" width={200} tick={{ fontSize: 12, fill: "#191919" }} tickLine={false} axisLine={false} />
                       <ReferenceLine x={target} stroke="#191919" strokeDasharray="4 4" />
-                      <Tooltip cursor={{ fill: "#f5f6fa" }} formatter={(v) => [bandLabel(Number(v)), "Band"]} contentStyle={{ borderRadius: 10, border: "1px solid #e3e6ee", fontSize: 13 }} />
-                      <Bar dataKey="band" fill={BLUE} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false}>
+                      <Tooltip cursor={{ fill: "#f5f6fa" }} formatter={(v) => [bandLabel(Number(v)), "Band"]} contentStyle={{ borderRadius: 4, border: "1px solid #e3e6ee", fontSize: 13 }} />
+                      <Bar dataKey="band" fill={BLUE} radius={[0, 4, 4, 0]} barSize={16} animationDuration={900} animationEasing="ease-out">
                         <LabelList dataKey="band" position="right" style={{ fontSize: 12, fill: "#191919" }} />
                       </Bar>
                     </BarChart>
@@ -207,7 +207,7 @@ export default function ProgressPage() {
             {a.weaknesses.length === 0 ? <p className="text-sm text-muted">None yet — keep practising.</p> : (
               <ul className="space-y-2">
                 {a.weaknesses.map((w) => (
-                  <li key={w.title} className="flex items-center gap-3 rounded-xl border border-line p-3">
+                  <li key={w.title} className="glow flex items-center gap-3 rounded-md border border-line p-3">
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{w.title}</p>
                       <p className="text-xs text-muted">{w.detail}</p>
@@ -226,9 +226,9 @@ export default function ProgressPage() {
         {(attempts.data?.attempts ?? []).length === 0 ? <p className="text-sm text-muted">No attempts yet.</p> : (
           <ul className="divide-y divide-line">
             {attempts.data!.attempts.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-3 py-2.5">
+              <li key={r.id} className="-mx-2 flex flex-wrap items-center gap-3 rounded-[4px] px-2 py-2.5 transition-colors hover:bg-bg">
                 <div className="min-w-0 flex-1">
-                  <Link href={r.status === "completed" ? `/results/${r.id}` : `/exam/${r.id}`} className="block truncate text-sm font-medium hover:underline">{r.title}</Link>
+                  <Link href={r.status === "completed" ? `/results/${r.id}` : `/exam/${r.id}`} className="block truncate text-sm font-medium transition-colors hover:text-brand">{r.title}</Link>
                   <p className="text-xs text-muted">{fmtDate(r.createdAt)} · {r.kind}{r.status !== "completed" ? " · in progress" : ""}</p>
                 </div>
                 <div className="flex gap-1.5">

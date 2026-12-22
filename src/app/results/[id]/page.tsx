@@ -14,6 +14,8 @@ import { Markdown } from "@/components/Markdown";
 import { CountUp } from "@/components/CountUp";
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+/** Approximate CEFR level for an IELTS band. */
+const cefr = (b: number) => (b >= 8.5 ? "C2" : b >= 7 ? "C1" : b >= 5.5 ? "B2" : b >= 4 ? "B1" : "A2");
 
 export default function ResultsPage({ params }: PageProps<"/results/[id]">) {
   const { id } = use(params);
@@ -50,10 +52,10 @@ export default function ResultsPage({ params }: PageProps<"/results/[id]">) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <div>
-          <p className="text-sm text-muted">{fmtDate(attempt.createdAt)} · {attempt.kind === "full" ? "Full mock test" : attempt.kind === "section" ? "Section test" : "Practice"}</p>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight">{attempt.title}</h1>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent">{attempt.kind === "full" ? "Full mock test" : attempt.kind === "section" ? "Section test" : "Practice"} · {fmtDate(attempt.createdAt)}</p>
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight">{attempt.title}</h1>
         </div>
         <div className="flex gap-2">
           <Link href="/mock"><Button variant="secondary">Take another test</Button></Link>
@@ -63,19 +65,28 @@ export default function ResultsPage({ params }: PageProps<"/results/[id]">) {
 
       {full && (
         <Card className="overflow-hidden">
-          <div className="stagger grid gap-px bg-line sm:grid-cols-5">
-            <div className="bg-brand px-6 py-5 text-white">
-              <p className="text-sm opacity-80">Overall band</p>
-              <p className="mt-1 text-5xl font-bold tabular-nums">{attempt.overallBand != null ? <CountUp value={attempt.overallBand} decimals={1} /> : "…"}</p>
-              <p className="mt-1 text-sm opacity-80">{attempt.overallBand != null ? bandMeaning(attempt.overallBand) : "Waiting for AI marking"}</p>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-brand px-5 py-3 text-white">
+            <h2 className="font-semibold">Test results</h2>
+            <p className="text-xs text-white/80">Practice test report · not an official IELTS result</p>
+          </div>
+          <div className="grid grid-cols-2 gap-px bg-line sm:grid-cols-6">
             {sections.map((s, i) => (
-              <button key={i} onClick={() => setTab(i)} className={clsx("bg-surface px-5 py-5 text-left transition-colors hover:bg-brand-50", tab === i && "bg-brand-50")}>
-                <p className="flex items-center gap-2 text-sm text-muted"><SkillDot skill={s.skill} /> {cap(s.skill)}</p>
-                <div className="mt-2">{s.status === "completed" ? <ScorePill band={s.result?.band} raw={s.result?.raw} total={s.result?.total} size="lg" /> : s.status === "scoring" ? <Spinner label="Marking…" /> : <Badge tone="bad">Error</Badge>}</div>
-                {s.result?.raw != null && <p className="mt-1.5 text-xs text-muted">{s.result.raw}/{s.result.total} correct</p>}
+              <button key={i} onClick={() => setTab(i)} aria-pressed={tab === i} className={clsx("bg-surface px-4 py-4 text-left transition-colors hover:bg-bg", tab === i && "shadow-[inset_0_-3px_0_var(--color-brand)]")}>
+                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted"><SkillDot skill={s.skill} /> {cap(s.skill)}</p>
+                <div className="mt-2.5">{s.status === "completed" ? <ScorePill band={s.result?.band} raw={s.result?.raw} total={s.result?.total} size="lg" count delay={120 + i * 90} /> : s.status === "scoring" ? <Spinner label="Marking…" /> : <Badge tone="bad">Error</Badge>}</div>
+                <p className="mt-1.5 text-xs text-muted">{s.result?.raw != null ? `${s.result.raw}/${s.result.total} correct` : s.status === "completed" ? "AI examiner" : "\u00a0"}</p>
               </button>
             ))}
+            <div className="bg-brand-50 px-4 py-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand">Overall band score</p>
+              <p className="mt-1.5 text-4xl font-bold tabular-nums text-brand">{attempt.overallBand != null ? <CountUp value={attempt.overallBand} decimals={1} /> : "…"}</p>
+              <p className="mt-1 text-xs text-muted">{attempt.overallBand != null ? bandMeaning(attempt.overallBand) : "Waiting for AI marking"}</p>
+            </div>
+            <div className="bg-surface px-4 py-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">CEFR level</p>
+              <p className="mt-1.5 text-4xl font-bold">{attempt.overallBand != null ? cefr(attempt.overallBand) : "…"}</p>
+              <p className="mt-1 text-xs text-muted">Approximate</p>
+            </div>
           </div>
         </Card>
       )}
@@ -205,7 +216,7 @@ function ObjectiveResult({ attempt, section, test }: { attempt: Attempt; section
           )}
         </div>
         {err && <div className="mt-3"><ErrorBox error={err.message} details={err.details} /></div>}
-        {review && <div className="scale-in mt-3 rounded-xl bg-brand-50/60 p-4 text-[15px]"><Markdown text={review} /></div>}
+        {review && <div className="scale-in mt-3 rounded-md bg-brand-50/60 p-4 text-[15px]"><Markdown text={review} /></div>}
       </Card>
 
       <div className="flex items-center justify-between">
@@ -229,7 +240,9 @@ function ObjectiveResult({ attempt, section, test }: { attempt: Attempt; section
           <div key={`${sec.title}-${filter}`} className="space-y-4">
             <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">{sec.title}</h3>
             {shown.map((g) => (
-              <QuestionGroupView key={g.id} group={g} answers={answers} results={map as Map<number, ItemResult>} />
+              <div key={g.id} className="rounded-md border border-line bg-surface px-6 py-5">
+                <QuestionGroupView group={g} answers={answers} results={map as Map<number, ItemResult>} />
+              </div>
             ))}
           </div>
         );
@@ -241,7 +254,7 @@ function ObjectiveResult({ attempt, section, test }: { attempt: Attempt; section
 // ───────────────────────── Writing ─────────────────────────
 function CriterionCard({ name, c }: { name: string; c: CriterionScore }) {
   return (
-    <div className="rounded-xl border border-line p-4">
+    <div className="rounded-md border border-line p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold">{criterionLabel(name)}</p>
         <BandPill band={c.band} size="sm" />
@@ -258,7 +271,7 @@ function ErrorList({ errors }: { errors: { original: string; correction: string;
       <h4 className="mb-2 font-semibold">Mistakes to fix</h4>
       <ul className="space-y-2">
         {errors.map((e, i) => (
-          <li key={i} className="rounded-xl border border-line p-3 text-sm">
+          <li key={i} className="rounded-md border border-line p-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="warn">{e.category}</Badge>
               <s className="text-bad">{e.original}</s>
@@ -338,14 +351,14 @@ function WritingResult({ assessment, test, texts }: { assessment: WritingAssessm
           <div className="grid gap-4 lg:grid-cols-2">
             <div>
               <h4 className="mb-2 font-semibold">Your response</h4>
-              <div className="exam-text max-h-96 overflow-y-auto whitespace-pre-wrap rounded-xl bg-bg p-4 text-[15px]">{texts[ta.taskNumber] || "(empty)"}</div>
+              <div className="exam-text max-h-96 overflow-y-auto whitespace-pre-wrap rounded-md bg-bg p-4 text-[15px]">{texts[ta.taskNumber] || "(empty)"}</div>
             </div>
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <h4 className="font-semibold">Model rewrite (Band 8.5+)</h4>
                 <Button size="sm" variant="ghost" onClick={() => setShowImproved(!showImproved)}>{showImproved ? "Hide" : "Show"}</Button>
               </div>
-              {showImproved ? <div className="exam-text max-h-96 overflow-y-auto whitespace-pre-wrap rounded-xl bg-good-bg p-4 text-[15px]">{ta.improvedVersion || "—"}</div> : <p className="rounded-xl border border-dashed border-line-strong p-4 text-sm text-muted">Try improving your own answer first, then compare with the model.</p>}
+              {showImproved ? <div className="exam-text max-h-96 overflow-y-auto whitespace-pre-wrap rounded-md bg-good-bg p-4 text-[15px]">{ta.improvedVersion || "—"}</div> : <p className="rounded-md border border-dashed border-line-strong p-4 text-sm text-muted">Try improving your own answer first, then compare with the model.</p>}
             </div>
           </div>
         </Card>
@@ -383,7 +396,7 @@ function SpeakingResult({ a, attemptId, section }: { a: SpeakingAssessment; atte
               ["Fillers", `${a.metrics.fillers}`, "um / uh / er"],
               ["Clarity", `${Math.round(a.metrics.avgConfidence * 100)}%`, "recogniser confidence"],
             ].map(([l, v, sub]) => (
-              <div key={l} className="rounded-xl bg-bg p-3">
+              <div key={l} className="rounded-md bg-bg p-3">
                 <p className="text-xs text-muted">{l}</p>
                 <p className="mt-0.5 text-xl font-semibold tabular-nums">{v}</p>
                 <p className="text-xs text-muted">{sub}</p>
@@ -410,7 +423,7 @@ function SpeakingResult({ a, attemptId, section }: { a: SpeakingAssessment; atte
             <h4 className="mb-2 font-semibold">Model answers (Band 8–9 style)</h4>
             <div className="space-y-3">
               {a.modelAnswers.map((m, i) => (
-                <div key={i} className="rounded-xl bg-good-bg p-4 text-sm">
+                <div key={i} className="rounded-md bg-good-bg p-4 text-sm">
                   <p className="font-medium">{m.question}</p>
                   <p className="mt-1.5 text-ink/90">{m.answer}</p>
                 </div>

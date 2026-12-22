@@ -1,12 +1,12 @@
 "use client";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { api, ApiError, runJob, useApi, useProfile, type TestSummary } from "@/lib/client";
 import type { Analytics } from "@/lib/analytics";
 import type { Attempt, Skill } from "@/lib/types";
 import { LISTENING_QTYPES, QTYPE_LABEL, READING_QTYPES, SKILLS } from "@/lib/types";
-import { Badge, Button, Card, ErrorBox, PageHeader, SkillDot, Spinner } from "@/components/ui";
+import { Badge, Button, Card, ErrorBox, PageHeader, SkillDot, Spinner, Tabs } from "@/components/ui";
 
 interface Focus {
   key: string;
@@ -100,7 +100,7 @@ function Practice() {
 
   return (
     <div>
-      <PageHeader title="Practice" subtitle="Targeted drills on one question type or task at a time — untimed, with instant marking and explanations. Every drill is freshly written by AI at the difficulty you choose." />
+      <PageHeader eyebrow="Skills practice" title="Practice" subtitle="Targeted drills on one question type or task at a time — untimed, with instant marking and explanations. Every drill is freshly written by AI at the difficulty you choose." />
       {error && <div className="mb-4"><ErrorBox error={error.message} details={error.details} /></div>}
 
       {weak.length > 0 && (
@@ -115,7 +115,7 @@ function Practice() {
                   setSkill(u.searchParams.get("skill") as Skill);
                   setFocus(u.searchParams.get("focus") ?? "");
                 }}
-                className="lift rounded-xl bg-surface p-3 text-left text-sm shadow-sm"
+                className="lift rounded-md border border-transparent bg-surface p-3 text-left text-sm shadow-sm"
               >
                 <span className="flex items-center gap-2 font-medium"><SkillDot skill={w.skill} /> {w.title}</span>
                 <span className="mt-1 block text-xs text-muted">{w.detail}</span>
@@ -125,20 +125,15 @@ function Practice() {
         </Card>
       )}
 
-      <div className="mb-5 flex gap-1 border-b border-line">
-        {SKILLS.map((s) => (
-          <button key={s} onClick={() => setSkill(s)} aria-pressed={skill === s} className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium capitalize ${skill === s ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"}`}>
-            <SkillDot skill={s} /> {s}
-          </button>
-        ))}
-      </div>
+      <Tabs className="mb-5" label="Skill" value={skill} onChange={setSkill} items={SKILLS.map((s) => ({ value: s, label: <><SkillDot skill={s} /> {s}</> }))} />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div key={skill} className="stagger grid content-start gap-2 sm:grid-cols-2">
           {FOCUS[skill].map((f) => (
-            <button key={f.key} onClick={() => setFocus(f.key)} aria-pressed={focus === f.key} className={`lift rounded-xl border p-4 text-left ${focus === f.key ? "border-brand bg-brand-50" : "border-line bg-surface hover:border-line-strong"}`}>
+            <button key={f.key} onClick={() => setFocus(f.key)} aria-pressed={focus === f.key} className={`lift relative rounded-md border p-4 pr-10 text-left ${focus === f.key ? "border-brand bg-brand-50 shadow-[inset_3px_0_0_var(--color-brand)]" : "border-line bg-surface"}`}>
               <p className="font-medium">{f.label}</p>
               <p className="mt-0.5 text-xs text-muted">{f.hint}</p>
+              {focus === f.key && <CheckCircle2 className="pop absolute right-3 top-3 size-5 text-brand" aria-hidden />}
             </button>
           ))}
         </div>
@@ -148,13 +143,13 @@ function Practice() {
           <label className="mt-4 block text-sm font-medium" htmlFor="level">Difficulty</label>
           <div className="mt-1.5 grid grid-cols-2 gap-1.5" id="level" role="radiogroup">
             {LEVELS.map((l) => (
-              <button key={l} role="radio" aria-checked={level === l} onClick={() => setLevel(l)} className={`rounded-lg border px-2 py-1.5 text-sm ${level === l ? "border-brand bg-brand text-white" : "border-line-strong hover:bg-bg"}`}>{l}</button>
+              <button key={l} role="radio" aria-checked={level === l} onClick={() => setLevel(l)} className={`rounded-[5px] border px-2 py-1.5 text-sm transition-[background-color,border-color,color,transform] duration-200 active:scale-95 ${level === l ? "border-brand bg-brand text-white" : "border-line-strong hover:border-brand/60 hover:bg-brand-50/60"}`}>{l}</button>
             ))}
           </div>
           <label className="mt-4 block text-sm font-medium" htmlFor="topic">Topic <span className="font-normal text-muted">(optional)</span></label>
-          <input id="topic" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. renewable energy, marine biology" className="mt-1.5 w-full rounded-lg border border-line-strong px-3 py-2 text-sm outline-none focus:border-brand" />
-          <Button className="mt-5 w-full" size="lg" loading={busy} onClick={() => void generate()}>
-            Start new drill <ArrowRight className="size-4" aria-hidden />
+          <input id="topic" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. renewable energy, marine biology" className="mt-1.5 w-full rounded-[5px] border border-line-strong px-3 py-2 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20" />
+          <Button className="sheen mt-5 w-full" size="lg" loading={busy} onClick={() => void generate()}>
+            Start new drill <ArrowRight className="size-4 transition-transform duration-200 group-hover/btn:translate-x-1" aria-hidden />
           </Button>
           {busy && <p className="mt-3 text-xs text-muted">{status} A drill takes about 30–90 seconds to write.</p>}
           {mine.length > 0 && (

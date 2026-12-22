@@ -13,8 +13,8 @@ export function VisualView({ spec }: { spec: ChartSpec }) {
     return row;
   });
   return (
-    <figure className="my-3 rounded-xl border border-line bg-white p-4">
-      <figcaption className="mb-3 text-center text-sm font-semibold">{spec.title}</figcaption>
+    <figure className="my-4 border border-exam-line bg-white p-4 font-sans text-[#111]">
+      <figcaption className="mb-3 text-center text-sm font-bold">{spec.title}</figcaption>
       {spec.type === "line" && (
         <div className="h-72">
           <ResponsiveContainer>

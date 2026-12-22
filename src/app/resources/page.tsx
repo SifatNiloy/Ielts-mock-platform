@@ -2,7 +2,7 @@
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { BAND_TABLE, FORMAT, RESOURCE_GROUPS, STRATEGIES } from "@/data/resources";
-import { Badge, Card, PageHeader, SkillDot } from "@/components/ui";
+import { Badge, Card, PageHeader, SkillDot, Tabs } from "@/components/ui";
 import type { Skill } from "@/lib/types";
 
 const TONE = { Official: "brand", Free: "good", Community: "neutral", Paid: "warn" } as const;
@@ -11,7 +11,7 @@ export default function ResourcesPage() {
   const [skill, setSkill] = useState<string>("All");
   return (
     <div className="space-y-10">
-      <PageHeader title="Resources & strategy guides" subtitle="Everything worth knowing about the exam — the real format, scoring, step-by-step strategies for every question type, and the best places to study outside this app." />
+      <PageHeader eyebrow="Guides" title="Resources & strategy guides" subtitle="Everything worth knowing about the exam — the real format, scoring, step-by-step strategies for every question type, and the best places to study outside this app." />
 
       <section aria-labelledby="fmt">
         <h2 id="fmt" className="mb-3 text-lg font-semibold">The exam at a glance</h2>
@@ -39,7 +39,7 @@ export default function ResourcesPage() {
                 <thead><tr><th className="px-4 py-1.5 text-left text-muted">Correct</th><th className="px-4 py-1.5 text-left text-muted">Band</th></tr></thead>
                 <tbody>
                   {(rows as readonly (readonly [string, number])[]).map(([r, b]) => (
-                    <tr key={r} className="border-t border-line"><td className="px-4 py-1.5 tabular-nums">{r}</td><td className="px-4 py-1.5 font-medium tabular-nums">{b.toFixed(1)}</td></tr>
+                    <tr key={r} className="border-t border-line transition-colors hover:bg-brand-50/60"><td className="px-4 py-1.5 tabular-nums">{r}</td><td className="px-4 py-1.5 font-medium tabular-nums">{b.toFixed(1)}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -52,11 +52,7 @@ export default function ResourcesPage() {
       <section aria-labelledby="strat">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 id="strat" className="text-lg font-semibold">Strategy guides</h2>
-          <div className="flex gap-1">
-            {["All", "Listening", "Reading", "Writing", "Speaking"].map((s) => (
-              <button key={s} onClick={() => setSkill(s)} aria-pressed={skill === s} className={`rounded-lg px-3 py-1 text-sm ${skill === s ? "bg-brand text-white" : "bg-surface text-muted ring-1 ring-line hover:text-ink"}`}>{s}</button>
-            ))}
-          </div>
+          <Tabs variant="pill" label="Filter by skill" value={skill} onChange={setSkill} items={["All", "Listening", "Reading", "Writing", "Speaking"].map((s) => ({ value: s, label: s }))} />
         </div>
         <div key={skill} className="stagger grid gap-3 md:grid-cols-2">
           {STRATEGIES.filter((s) => skill === "All" || s.skill === skill).map((s) => (
@@ -75,10 +71,10 @@ export default function ResourcesPage() {
           <div className="stagger grid gap-3 md:grid-cols-2">
             {g.items.map((r) => (
               <a key={r.url} href={r.url} target="_blank" rel="noreferrer noopener" className="group block">
-                <Card className="lift h-full p-4 group-hover:border-brand">
+                <Card className="lift h-full p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-medium group-hover:text-brand">{r.title}</p>
-                    <ExternalLink className="mt-1 size-4 shrink-0 text-faint" aria-label="Opens in a new tab" />
+                    <p className="font-medium transition-colors group-hover:text-brand">{r.title}</p>
+                    <ExternalLink className="mt-1 size-4 shrink-0 text-faint transition-[transform,color] duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand" aria-label="Opens in a new tab" />
                   </div>
                   <p className="mt-1 text-sm text-muted">{r.desc}</p>
                   <div className="mt-2"><Badge tone={TONE[r.tag]}>{r.tag}</Badge></div>

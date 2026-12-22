@@ -67,7 +67,7 @@ export default function CoachPage() {
   return (
     <div>
       <PageHeader
-        title="AI Coach"
+        eyebrow="Study plan" title="AI Coach"
         subtitle="Your personal IELTS tutor. It reads your results, finds your weak points and builds a plan around your target band and exam date."
         actions={<Button onClick={() => void buildPlan()} loading={planBusy}>{plan ? "Refresh my plan" : "Build my study plan"}</Button>}
       />
@@ -150,28 +150,28 @@ export default function CoachPage() {
                 <p className="mb-3 text-sm text-muted">Ask about strategy, your results, vocabulary, essay structure — anything IELTS.</p>
                 <div className="flex flex-wrap gap-2">
                   {SUGGESTIONS.map((s) => (
-                    <button key={s} onClick={() => void send(s)} className="rounded-full border border-line-strong px-3 py-1.5 text-left text-xs hover:bg-brand-50">{s}</button>
+                    <button key={s} onClick={() => void send(s)} className="rounded-full border border-line-strong px-3 py-1.5 text-left text-xs transition-[background-color,border-color,color,transform] duration-200 hover:-translate-y-px hover:border-brand hover:bg-brand-50 hover:text-brand active:scale-95">{s}</button>
                   ))}
                 </div>
               </div>
             )}
             {chat.map((m, i) => (
               <div key={i} className={m.role === "user" ? "slide-right flex justify-end" : "slide-left flex"}>
-                <div className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-brand px-4 py-2 text-sm text-white" : "max-w-[92%] rounded-2xl rounded-bl-md bg-bg px-4 py-2 text-sm"}>
+                <div className={m.role === "user" ? "max-w-[85%] rounded-md rounded-br-sm bg-brand px-4 py-2 text-sm text-white" : "max-w-[92%] rounded-md rounded-bl-sm bg-bg px-4 py-2 text-sm"}>
                   {m.role === "user" ? m.text : <Markdown text={m.text} />}
                 </div>
               </div>
             ))}
             {busy && (
-              <div className="dots slide-left rounded-2xl rounded-bl-md bg-bg px-4 py-3" role="status" aria-label="Coach is thinking">
+              <div className="dots slide-left rounded-md rounded-bl-sm bg-bg px-4 py-3" role="status" aria-label="Coach is thinking">
                 <span /><span /><span />
               </div>
             )}
             <div ref={end} />
           </div>
           <form className="flex gap-2 border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); void send(msg); }}>
-            <input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Type your question…" aria-label="Message to coach" className="min-w-0 flex-1 rounded-xl border border-line-strong px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20" />
-            <Button type="submit" disabled={!msg.trim() || busy} aria-label="Send"><Send className="size-4" aria-hidden /></Button>
+            <input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Type your question…" aria-label="Message to coach" className="min-w-0 flex-1 rounded-md border border-line-strong px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20" />
+            <Button type="submit" disabled={!msg.trim() || busy} aria-label="Send"><Send className="size-4 transition-transform duration-200 group-hover/btn:-translate-y-0.5 group-hover/btn:translate-x-0.5" aria-hidden /></Button>
           </form>
         </Card>
       </div>

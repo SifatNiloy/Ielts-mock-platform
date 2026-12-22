@@ -81,3 +81,9 @@ Thumbs.db
 desktop.ini
 
 .claude/settings.local.json
+
+# ─────────────────────────────────────────────
+# Local-only docs (kept on this computer, not in the repo)
+# ─────────────────────────────────────────────
+/DEPLOY.md
+/AGENTS.md
