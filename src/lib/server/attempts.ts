@@ -1,7 +1,8 @@
 import "server-only";
 import { getAttempt, getTest, newId, readRecording, saveAttempt, updateAttempt } from "./db";
 import { assessSpeaking, assessWriting, type AudioClip } from "./assess";
-import { ensureWhisper, speechMetrics, transcribeWav } from "./whisper";
+import { transcribe } from "./stt";
+import { speechMetrics } from "./whisper";
 import { listeningBand, overallBand, readingBand } from "../bands";
 import { markGroups } from "../scoring";
 import type {
@@ -135,16 +136,14 @@ const g = globalThis as unknown as { __scoring?: Set<string>; __transcribing?: M
 const active = (g.__scoring ??= new Set());
 const transcribing = (g.__transcribing ??= new Map());
 
-/** Transcribe one speaking answer with local Whisper as soon as it is uploaded, so marking starts with transcripts ready. */
+/** Transcribe one speaking answer (Groq, else local Whisper) as soon as it is uploaded, so marking starts with transcripts ready. */
 export function prepareRecording(id: string, section: number, part: number, index: number, wav: Buffer) {
   const key = `${id}:${section}:${part}:${index}`;
   const token = Symbol();
   const run = (async () => {
     try {
-      const health = await ensureWhisper();
-      if (!health.ok) return;
-      const r = await transcribeWav(wav);
-      const metrics = speechMetrics(r.words, r.duration);
+      const r = await transcribe(wav);
+      const metrics = speechMetrics(r.words, r.duration, r.confidence);
       // A re-recorded answer replaces this one; drop a stale result.
       if (transcribing.get(key)?.token !== token) return;
       await updateAttempt(id, (a) => {
@@ -152,10 +151,11 @@ export function prepareRecording(id: string, section: number, part: number, inde
         if (rec) {
           rec.transcript = r.text;
           rec.metrics = metrics;
+          rec.sttEngine = r.engine;
         }
       });
     } catch (e) {
-      console.error("[whisper] background transcription failed:", (e as Error).message);
+      console.error("[stt] background transcription failed:", (e as Error).message);
     } finally {
       if (transcribing.get(key)?.token === token) transcribing.delete(key);
     }

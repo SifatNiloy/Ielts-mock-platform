@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { BarChart3, ClipboardCheck, Dumbbell, GraduationCap, LayoutDashboard, Library, MessagesSquare, Settings } from "lucide-react";
-import type { ReactNode } from "react";
+import { BarChart3, ClipboardCheck, Dumbbell, GraduationCap, LayoutDashboard, Library, LogOut, MessagesSquare, Settings } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -17,8 +17,9 @@ const NAV = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  // The exam screen is full-screen, like the real test.
-  if (path.startsWith("/exam/")) return <>{children}</>;
+  const user = useSessionUser(path);
+  // The exam screen is full-screen, like the real test; the sign-in page has no navigation.
+  if (path.startsWith("/exam/") || path === "/login") return <>{children}</>;
 
   return (
     <div className="flex min-h-screen">
@@ -51,6 +52,20 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
+        {user && (
+          <div className="mt-3 flex items-center gap-2.5 border-t border-line px-3 pt-4">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-semibold text-brand" aria-hidden>
+              {(user.name || user.email)[0].toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate text-sm font-medium">{user.name || user.email.split("@")[0]}</span>
+              <span className="block truncate text-xs text-muted">{user.email}</span>
+            </span>
+            <button onClick={() => void signOut()} title="Sign out" aria-label="Sign out" className="rounded-lg p-1.5 text-muted hover:bg-bg hover:text-ink">
+              <LogOut className="size-4" aria-hidden />
+            </button>
+          </div>
+        )}
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -68,6 +83,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             );
           })}
+          {user && (
+            <button onClick={() => void signOut()} className="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted">
+              <LogOut className="size-4" aria-hidden /> Sign out
+            </button>
+          )}
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 md:px-8">
           <div key={path} className="page-in">
@@ -79,3 +99,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
+
+type SessionUser = { email: string; name?: string };
+
+/** The signed-in account (null when sign-in is turned off, e.g. local use). */
+function useSessionUser(path: string) {
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const skip = path === "/login";
+  useEffect(() => {
+    if (skip) return;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { user: SessionUser | null }) => setUser(d.user))
+      .catch(() => {});
+  }, [skip]);
+  return user;
+}
+
+async function signOut() {
+  await fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
+  window.location.replace("/login");
+}

@@ -1,0 +1,15 @@
+# /etc/caddy/Caddyfile. Caddy gets and renews the HTTPS certificate automatically.
+# HTTPS is required: browsers only allow the microphone (Speaking) on secure sites.
+ielts.sifatniloy.xyz {
+	encode zstd gzip
+	request_body {
+		max_size 50MB
+	}
+	reverse_proxy 127.0.0.1:3000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

@@ -311,7 +311,7 @@ export interface SpeechMetrics {
 export interface SpeakingAssessment {
   band: number;
   /** Which engine produced the transcript. */
-  engine?: "whisper" | "gemini";
+  engine?: "groq" | "whisper" | "gemini";
   metrics?: SpeechMetrics;
   criteria: {
     fluencyCoherence: CriterionScore;
@@ -346,6 +346,7 @@ export interface Recording {
   /** Filled in the background right after upload so marking does not have to wait for it. */
   transcript?: string;
   metrics?: SpeechMetrics;
+  sttEngine?: "groq" | "whisper";
 }
 
 export type SectionStatus = "pending" | "in_progress" | "scoring" | "completed" | "error";

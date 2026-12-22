@@ -64,6 +64,7 @@ export function pickFresh<T extends string>(pool: readonly T[]): T {
 export function avoidText(): string {
   const f = als.getStore();
   if (!f || !f.subjects.length) return "";
-  const recent = [...new Set(f.subjects)].slice(-40);
-  return `\nVARIETY: the student already has tests on the subjects below. Choose a clearly DIFFERENT subject, setting, people and examples — do not repeat or closely resemble any of them:\n${recent.map((s) => `- ${s}`).join("\n")}\n`;
+  // Short strings, so even a few hundred fit easily in the prompt. Newest first.
+  const recent = [...new Set([...f.subjects].reverse())].slice(0, 300);
+  return `\nVARIETY: the student already has tests on the subjects below. Choose a clearly DIFFERENT subject, setting, organisation, people and examples — do not repeat or closely resemble any of them. If the topic or context you were given resembles one of them, keep that general type but invent a clearly different specific case:\n${recent.map((s) => `- ${s}`).join("\n")}\n`;
 }

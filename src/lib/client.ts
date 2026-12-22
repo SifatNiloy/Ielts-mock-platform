@@ -23,6 +23,11 @@ export async function api<T = Record<string, unknown>>(url: string, init?: Reque
   } catch {
     /* non-JSON */
   }
+  if (res.status === 401 && typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+    // Session ended: go to sign-in and come back here afterwards. A full page load is intended (fresh session state).
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  }
   if (!res.ok) {
     const d = data as { error?: string; details?: string[] } | null;
     throw new ApiError(d?.error ?? `Request failed (${res.status})`, d?.details);

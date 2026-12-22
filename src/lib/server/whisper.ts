@@ -18,7 +18,8 @@ export interface WhisperWord {
   w: string;
   s: number;
   e: number;
-  p: number;
+  /** Word probability; not every engine provides it. */
+  p?: number;
 }
 export interface WhisperResult {
   text: string;
@@ -117,7 +118,7 @@ const FILLERS = new Set(["um", "umm", "uh", "uhh", "er", "erm", "ah", "hmm", "mm
 const norm = (w: string) => w.toLowerCase().replace(/[^a-z']/g, "");
 
 /** Objective fluency / clarity evidence derived from word timestamps. */
-export function speechMetrics(words: WhisperWord[], duration: number): SpeechMetrics {
+export function speechMetrics(words: WhisperWord[], duration: number, fallbackConfidence?: number): SpeechMetrics {
   const tokens = words.map((w) => ({ ...w, n: norm(w.w) })).filter((w) => w.n);
   const fillers = tokens.filter((t) => FILLERS.has(t.n)).length;
   const content = tokens.filter((t) => !FILLERS.has(t.n));
@@ -140,7 +141,8 @@ export function speechMetrics(words: WhisperWord[], duration: number): SpeechMet
   for (let i = 1; i < content.length; i++) if (content[i].n === content[i - 1].n && content[i].n.length > 1) repeats++;
 
   const speakingTime = tokens.length ? tokens[tokens.length - 1].e - tokens[0].s : 0;
-  const unclear = content.filter((t) => t.p < 0.5 && t.n.length > 2).map((t) => t.w.replace(/[^\w'-]/g, ""));
+  const scored = content.filter((t) => t.p != null) as (typeof content[number] & { p: number })[];
+  const unclear = scored.filter((t) => t.p < 0.5 && t.n.length > 2).map((t) => t.w.replace(/[^\w'-]/g, ""));
   return {
     words: wordCount,
     durationSec: Math.round(duration),
@@ -151,7 +153,7 @@ export function speechMetrics(words: WhisperWord[], duration: number): SpeechMet
     pauseRatio: speakingTime > 0 ? Math.round((pauseTotal / speakingTime) * 100) / 100 : 0,
     fillers,
     repeats,
-    avgConfidence: content.length ? Math.round((content.reduce((a, t) => a + t.p, 0) / content.length) * 100) / 100 : 0,
+    avgConfidence: scored.length ? Math.round((scored.reduce((a, t) => a + t.p, 0) / scored.length) * 100) / 100 : (fallbackConfidence ?? 0),
     unclearWords: [...new Set(unclear)].slice(0, 12),
   };
 }

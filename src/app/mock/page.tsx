@@ -20,7 +20,7 @@ const NEW = "__new__";
 export default function MockPage() {
   const router = useRouter();
   const profile = useProfile();
-  const tests = useApi<{ tests: TestSummary[] }>("/api/tests?purpose=mock");
+  const tests = useApi<{ tests: TestSummary[]; stock?: { target: number; running: string | null } }>("/api/tests?purpose=mock");
   const attempts = useApi<{ attempts: { status: string; sections: { testId: string; status: string; band: number | null }[] }[] }>("/api/attempts");
   const [stock, setStock] = useState(3);
   const stockJob = useJob(() => {
@@ -190,6 +190,12 @@ export default function MockPage() {
               Generate several more in the background — each one gets a different subject from the ones you already have
               {tab === "listening" ? ", and the audio is recorded too so they start instantly" : ""}. You can keep using the app meanwhile.
             </p>
+            {!!tests.data?.stock?.target && (
+              <p className="mt-2 text-sm text-muted">
+                The app also keeps {tests.data.stock.target} untaken test{tests.data.stock.target > 1 ? "s" : ""} of each skill ready automatically, so there is always a fresh one waiting.
+                {tests.data.stock.running && <span className="text-ink"> Now: {tests.data.stock.running.toLowerCase()}…</span>}
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <select value={stock} onChange={(e) => setStock(Number(e.target.value))} aria-label="How many tests" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
                 {[1, 3, 5, 10].map((n) => <option key={n} value={n}>{n} test{n > 1 ? "s" : ""}</option>)}

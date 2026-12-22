@@ -4,7 +4,8 @@ import { SpeakingAssessS, SpeakingTranscribeS, WritingAssessS } from "./schemas"
 import { SPEAKING, WRITING_T1_ACADEMIC, WRITING_T1_GENERAL, WRITING_T2 } from "../descriptors";
 import { clampBand, roundDownHalf, writingBand } from "../bands";
 import { countWords } from "../scoring";
-import { ensureWhisper, mergeMetrics, speechMetrics, transcribeWav } from "./whisper";
+import { mergeMetrics, speechMetrics } from "./whisper";
+import { transcribe } from "./stt";
 import type {
   Module,
   Recording,
@@ -155,40 +156,34 @@ export async function assessSpeaking(content: SpeakingContent, clips: AudioClip[
   const observations: string[] = [];
   const keyOf = (c: AudioClip) => `${c.rec.part}-${c.rec.index}`;
 
-  // 1a) Local Whisper (GPU) gives an accurate verbatim transcript plus word timestamps -> objective fluency metrics.
+  // 1a) Whisper (Groq or local) gives a verbatim transcript plus word timestamps -> objective fluency metrics.
   // Answers are normally transcribed in the background right after each one is recorded; only do the rest here.
-  let engine: "whisper" | "gemini" = "gemini";
+  let engine: "groq" | "whisper" | "gemini" = "gemini";
+  const engines = new Set<"groq" | "whisper">();
   try {
     for (const c of answered) {
       if (c.rec.transcript !== undefined && c.rec.metrics) {
         transcripts.set(keyOf(c), c.rec.transcript);
         clipMetrics.set(keyOf(c), c.rec.metrics);
+        engines.add(c.rec.sttEngine ?? "whisper");
       }
     }
-    if (clipMetrics.size < answered.length) {
-      const health = await ensureWhisper();
-      if (health.ok) {
-        for (const c of answered) {
-          if (clipMetrics.has(keyOf(c))) continue;
-          const r = await transcribeWav(Buffer.from(c.base64, "base64"));
-          transcripts.set(keyOf(c), r.text);
-          clipMetrics.set(keyOf(c), speechMetrics(r.words, r.duration || c.rec.durationSec));
-        }
-      }
+    for (const c of answered) {
+      if (clipMetrics.has(keyOf(c))) continue;
+      const r = await transcribe(Buffer.from(c.base64, "base64"));
+      transcripts.set(keyOf(c), r.text);
+      clipMetrics.set(keyOf(c), speechMetrics(r.words, r.duration || c.rec.durationSec, r.confidence));
+      engines.add(r.engine);
     }
-    if (clipMetrics.size === answered.length) engine = "whisper";
-    else {
-      transcripts.clear();
-      clipMetrics.clear();
-    }
+    engine = engines.has("whisper") ? "whisper" : "groq";
   } catch (e) {
-    console.error("[whisper] falling back to Gemini transcription:", (e as Error).message);
+    console.error("[stt] falling back to Gemini transcription:", (e as Error).message);
     transcripts.clear();
     clipMetrics.clear();
   }
 
   // 1b) Gemini listens to the audio for pronunciation/fluency observations (and transcribes only if Whisper was unavailable).
-  const useRef = engine === "whisper";
+  const useRef = engine !== "gemini";
   // With a reference transcript and audio that fits in one request, the audio is attached to the final grading call instead
   // (one round trip fewer).
   const single = useRef && chunks.length === 1;
@@ -240,7 +235,7 @@ Return ONLY JSON: {"answers": [{"index": 0, "transcript": "...", "observations":
 - Overall: ${overall.words} words in ${overall.durationSec}s of answers; speaking rate ${overall.wpm} words/min (natural conversational English is roughly 120-160; under ~100 is slow/hesitant).
 - ${overall.pauses} pauses of 0.5s or more (${overall.longPauses} of 1.5s or more; longest ${overall.longestPauseSec}s); pauses take ${Math.round(overall.pauseRatio * 100)}% of speaking time.
 - Fillers detected (um/uh/er): ${overall.fillers}; immediate word repetitions: ${overall.repeats}. (The recogniser may omit some fillers, so treat these as minimums.)
-- Average recogniser confidence ${overall.avgConfidence} (lower suggests less clear articulation). Words it was unsure about (possible pronunciation or intelligibility problems): ${overall.unclearWords.join(", ") || "none"}.
+- Average recogniser confidence ${overall.avgConfidence} (lower suggests less clear articulation).${engine === "groq" ? " (Word-level confidence is not available from this recogniser; rely on the audio for individual sounds.)" : ` Words it was unsure about (possible pronunciation or intelligibility problems): ${overall.unclearWords.join(", ") || "none"}.`}
 - Per answer: ${transcript.filter((t) => t.metrics).map((t) => `P${t.part} ${t.metrics!.wpm}wpm/${t.metrics!.pauses}pauses/${t.metrics!.durationSec}s`).join("; ")}
 `
     : "";

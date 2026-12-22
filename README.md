@@ -34,7 +34,30 @@ file there, or use *Settings → Reset*, to start over.
 Built-in verified tests (work with no AI quota): Academic Reading Test 1, Listening Test 1 (audio is created on first use),
 two Writing tests, two Speaking tests. Everything else is generated on demand (a full Reading or Listening test takes ~3–4 min).
 
-## Local Whisper (speech-to-text)
+## Sign-in and hosting
+
+- **Locally**, leave the sign-in settings in `.env` empty and the app opens directly.
+- **On a server**, sign-in is required: Google sign-in through Firebase, limited to the emails in `ALLOWED_EMAILS`. Every page and API route checks the session (`src/proxy.ts`). A production server with missing sign-in settings refuses all requests instead of running open.
+- **To host it**, follow [DEPLOY.md](DEPLOY.md), which covers a RackNerd VPS with Caddy for HTTPS, pm2 and nightly backups.
+
+## Unlimited tests
+
+- **Generate on demand** from Mock tests, either one test or a batch of up to 10.
+- **Auto-stock.** The app keeps `AUTO_STOCK` untaken tests of each skill ready (default 2), and makes the next one in the background whenever you start a test.
+- **No repeats.** Each new test avoids the subjects of up to 300 earlier tests and draws from large topic pools, so 200+ tests stay distinct.
+
+## Speech-to-text (Speaking)
+
+Each answer is transcribed in the background as soon as it is recorded, trying in order:
+
+1. **Groq** (`whisper-large-v3`, hosted) if `GROQ_API_KEY_1`/`_2` are set: fastest in our tests and needs no GPU, so use it on a VPS.
+   It has no per-word confidence, so the "unclear words" hint is not shown with it.
+2. **Local Whisper** (below) if `whisper/.venv` exists.
+3. **Gemini** transcription, as a last resort.
+
+The final grading call also listens to the audio itself, because Whisper can smooth over hesitations and small grammar slips.
+
+### Local Whisper
 
 `whisper/server.py` runs `faster-whisper` (OpenAI Whisper on CTranslate2) as a small local service; the app starts it
 automatically the first time a Speaking test is marked and keeps the model loaded. Settings are in `.env`:

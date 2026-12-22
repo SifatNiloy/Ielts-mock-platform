@@ -1,6 +1,7 @@
 import { listAttempts, getProfile } from "@/lib/server/db";
 import { createAttempt } from "@/lib/server/attempts";
 import { body, fail, ok } from "@/lib/server/http";
+import { ensureStock } from "@/lib/server/stock";
 import type { Attempt, Module, Skill } from "@/lib/types";
 
 export async function GET() {
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
       title: b.title,
       sections: b.sections,
     });
+    void ensureStock(); // a test was just used: prepare the next one in the background
     return ok({ attempt });
   } catch (e) {
     return fail(e, 400);
