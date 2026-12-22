@@ -104,6 +104,24 @@ export function BandPill({ band, size = "md" }: { band: number | null | undefine
   );
 }
 
+/** Band when there is one; otherwise the raw score (practice drills are too short for an official band). */
+export function ScorePill({ band, raw, total, size = "sm" }: { band: number | null | undefined; raw?: number; total?: number; size?: "sm" | "md" | "lg" }) {
+  if (band != null || raw == null || !total) return <BandPill band={band} size={size} />;
+  return (
+    <span
+      title="Practice score (no official band for a short drill)"
+      className={clsx(
+        "pop inline-flex items-center justify-center rounded-xl bg-bg font-semibold tabular-nums text-ink ring-1 ring-line-strong",
+        size === "sm" && "min-w-9 px-2 py-0.5 text-sm",
+        size === "md" && "min-w-11 px-2.5 py-1 text-base",
+        size === "lg" && "min-w-14 px-3 py-1.5 text-xl",
+      )}
+    >
+      {raw}/{total}
+    </span>
+  );
+}
+
 export function ProgressBar({ value, max = 100, color = "var(--color-brand)", className }: { value: number; max?: number; color?: string; className?: string }) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   return (

@@ -193,3 +193,5 @@ mark.hl {
 .prose-ai li { margin: 0.2rem 0; }
 .prose-ai a { color: var(--color-brand); text-decoration: underline; }
 .prose-ai code { background: var(--color-brand-50); padding: 0 0.3rem; border-radius: 4px; font-size: 0.9em; }
+.prose-ai blockquote { margin: 0.6rem 0; padding: 0.55rem 0.8rem; border-left: 3px solid var(--color-warn); background: var(--color-warn-bg); border-radius: 0 8px 8px 0; }
+.prose-ai a { font-weight: 600; text-underline-offset: 2px; }

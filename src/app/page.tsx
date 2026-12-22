@@ -7,7 +7,7 @@ import type { Analytics } from "@/lib/analytics";
 import type { Profile, Skill } from "@/lib/types";
 import { SKILLS } from "@/lib/types";
 import { bandLabel } from "@/lib/bands";
-import { Badge, BandPill, Button, Card, Empty, Skeleton, SkillDot, ProgressBar, SKILL_COLOR } from "@/components/ui";
+import { Badge, BandPill, Button, Card, Empty, ScorePill, Skeleton, SkillDot, ProgressBar, SKILL_COLOR } from "@/components/ui";
 import { ProfileForm } from "@/components/ProfileForm";
 
 interface AttemptRow {
@@ -89,11 +89,15 @@ export default function Dashboard() {
         <Card className="p-6 lg:col-span-1">
           <p className="flex items-center gap-2 text-sm text-muted"><Target className="size-4" aria-hidden /> Predicted overall band</p>
           <div className="mt-3 flex items-end gap-3">
-            <BandPill band={a.predictedOverall} size="xl" />
+            {a.predictedOverall == null && a.estimatedOverall != null ? <EstimatePill band={a.estimatedOverall} size="xl" /> : <BandPill band={a.predictedOverall} size="xl" />}
             <p className="pb-1 text-sm text-muted">of target <b className="text-ink">{bandLabel(profile.targetBand)}</b></p>
           </div>
           {a.predictedOverall == null ? (
-            <p className="mt-3 text-sm text-muted">Complete one full mock test to get your first prediction.</p>
+            <p className="mt-3 text-sm text-muted">
+              {a.estimatedOverall != null
+                ? `Estimate: ${missingFull(a).join(" and ")} come${missingFull(a).length === 1 ? "s" : ""} from practice drills. A full test in ${missingFull(a).length === 1 ? "that skill" : "each"} gives a real prediction.`
+                : `Still needed for a prediction: ${SKILLS.filter((s) => a.predicted[s] == null && !a.estimated[s]).map(cap).join(", ")}.`}
+            </p>
           ) : gap === 0 ? (
             <p className="mt-3 text-sm font-medium text-good">You are at your target. Keep it consistent.</p>
           ) : (
@@ -108,16 +112,17 @@ export default function Dashboard() {
           {SKILLS.map((s) => {
             const goal = profile.targetSkillBands?.[s] ?? profile.targetBand;
             const p = a.predicted[s];
+            const est = a.estimated[s];
             return (
               <Card key={s} className="p-5">
                 <div className="flex items-center justify-between">
                   <p className="flex items-center gap-2 font-medium capitalize"><SkillDot skill={s} /> {s}</p>
-                  <BandPill band={p} size="md" />
+                  {p == null && est ? <EstimatePill band={est.band} size="md" /> : <BandPill band={p} size="md" />}
                 </div>
                 <div className="mt-3">
-                  <ProgressBar value={p ?? 0} max={9} color={SKILL_COLOR[s]} />
+                  <ProgressBar value={p ?? est?.band ?? 0} max={9} color={SKILL_COLOR[s]} />
                   <p className="mt-1.5 flex justify-between text-xs text-muted">
-                    <span>{p == null ? "No result yet" : `Latest ${bandLabel(a.latest[s])}`}</span>
+                    <span>{p != null ? `Latest ${bandLabel(a.latest[s])}` : est ? `Estimate from ${est.questions} practice questions` : "No result yet"}</span>
                     <span>Target {bandLabel(goal)}</span>
                   </p>
                 </div>
@@ -165,7 +170,7 @@ export default function Dashboard() {
                       <p className="truncate text-sm font-medium">{r.title}</p>
                       <p className="text-xs text-muted">{fmtDate(r.createdAt)} · {r.kind}</p>
                     </div>
-                    {r.status !== "completed" ? <Badge tone="warn">In progress</Badge> : r.kind === "full" ? <BandPill band={r.overallBand} size="sm" /> : <BandPill band={r.sections[0]?.band} size="sm" />}
+                    {r.status !== "completed" ? <Badge tone="warn">In progress</Badge> : r.kind === "full" ? <BandPill band={r.overallBand} size="sm" /> : <ScorePill band={r.sections[0]?.band} raw={r.sections[0]?.raw} total={r.sections[0]?.total} />}
                   </Link>
                 </li>
               ))}
@@ -182,5 +187,21 @@ export default function Dashboard() {
         <Link href="/coach"><Button variant="secondary">Open coach</Button></Link>
       </div>
     </div>
+  );
+}
+
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+const missingFull = (a: Analytics) => SKILLS.filter((s) => a.predicted[s] == null).map(cap);
+
+/** An estimated band: dashed outline and "≈" so it is never mistaken for a real test result. */
+function EstimatePill({ band, size }: { band: number; size: "md" | "xl" }) {
+  return (
+    <span
+      title="Estimate from practice drills, not a full test"
+      className={`pop inline-flex items-center justify-center rounded-xl border-2 border-dashed border-line-strong font-semibold tabular-nums text-ink ${size === "xl" ? "min-w-20 px-4 py-2 text-4xl" : "min-w-11 px-2.5 py-0.5 text-base"}`}
+    >
+      <span className="mr-0.5 text-[0.6em] text-muted">≈</span>
+      {bandLabel(band)}
+    </span>
   );
 }

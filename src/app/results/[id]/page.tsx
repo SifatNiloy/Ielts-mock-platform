@@ -8,7 +8,7 @@ import { bandMeaning, indicativeBand } from "@/lib/bands";
 import { criterionLabel } from "@/lib/analytics";
 import type { Attempt, AttemptSection, CriterionScore, ItemResult, ListeningContent, QuestionGroup, ReadingContent, SpeakingAssessment, TestRecord, WritingAssessment, WritingContent } from "@/lib/types";
 import { QTYPE_LABEL } from "@/lib/types";
-import { Badge, BandPill, Button, Card, ErrorBox, ProgressBar, SKILL_COLOR, SkillDot, Spinner } from "@/components/ui";
+import { Badge, BandPill, Button, Card, ErrorBox, ProgressBar, ScorePill, SKILL_COLOR, SkillDot, Spinner } from "@/components/ui";
 import { QuestionGroupView } from "@/components/QuestionGroupView";
 import { Markdown } from "@/components/Markdown";
 import { CountUp } from "@/components/CountUp";
@@ -72,7 +72,7 @@ export default function ResultsPage({ params }: PageProps<"/results/[id]">) {
             {sections.map((s, i) => (
               <button key={i} onClick={() => setTab(i)} className={clsx("bg-surface px-5 py-5 text-left transition-colors hover:bg-brand-50", tab === i && "bg-brand-50")}>
                 <p className="flex items-center gap-2 text-sm text-muted"><SkillDot skill={s.skill} /> {cap(s.skill)}</p>
-                <div className="mt-2">{s.status === "completed" ? <BandPill band={s.result?.band} size="lg" /> : s.status === "scoring" ? <Spinner label="Marking…" /> : <Badge tone="bad">Error</Badge>}</div>
+                <div className="mt-2">{s.status === "completed" ? <ScorePill band={s.result?.band} raw={s.result?.raw} total={s.result?.total} size="lg" /> : s.status === "scoring" ? <Spinner label="Marking…" /> : <Badge tone="bad">Error</Badge>}</div>
                 {s.result?.raw != null && <p className="mt-1.5 text-xs text-muted">{s.result.raw}/{s.result.total} correct</p>}
               </button>
             ))}

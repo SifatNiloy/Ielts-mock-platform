@@ -1,6 +1,6 @@
 import type { Attempt, Profile, QType, Skill } from "./types";
 import { QTYPE_LABEL, SKILLS } from "./types";
-import { overallBand } from "./bands";
+import { indicativeBand, overallBand } from "./bands";
 
 export interface Weakness {
   title: string;
@@ -15,6 +15,10 @@ export interface Analytics {
   latest: Record<Skill, number | null>;
   predicted: Record<Skill, number | null>;
   predictedOverall: number | null;
+  /** Listening/Reading only, when there is no full-test band yet: practice accuracy scaled to 40 questions. */
+  estimated: Record<Skill, { band: number; questions: number } | null>;
+  /** Overall from full-test bands where available, practice estimates elsewhere. Null when a skill has neither. */
+  estimatedOverall: number | null;
   history: { date: string; skill: Skill; band: number; attemptId: string; kind: Attempt["kind"] }[];
   overallHistory: { date: string; band: number; attemptId: string }[];
   byType: { skill: Skill; type: QType; label: string; correct: number; total: number; accuracy: number }[];
@@ -54,6 +58,7 @@ export function computeAnalytics(attempts: Attempt[], profile: Profile | null): 
   const sCrit: Record<string, number[]> = {};
   const errCat = new Map<string, number>();
   const days = new Set<string>();
+  const objective: Record<Skill, boolean[]> = { listening: [], reading: [], writing: [], speaking: [] };
   let questions = 0;
   let seconds = 0;
 
@@ -73,6 +78,7 @@ export function computeAnalytics(attempts: Attempt[], profile: Profile | null): 
         const cur = typeAgg.get(k) ?? { skill: s.skill, type: it.type, correct: 0, total: 0 };
         cur.total++;
         if (it.correct) cur.correct++;
+        objective[s.skill].push(!!it.correct);
         typeAgg.set(k, cur);
       }
       for (const t of r.writing?.tasks ?? []) {
@@ -102,6 +108,18 @@ export function computeAnalytics(attempts: Attempt[], profile: Profile | null): 
   ) as Record<Skill, number | null>;
   const pv = SKILLS.map((s) => predicted[s]);
   const predictedOverall = pv.every((v) => v != null) ? overallBand(pv as number[]) : null;
+
+  const mod = profile?.module ?? "academic";
+  const estimated = Object.fromEntries(
+    SKILLS.map((sk) => {
+      const recent = objective[sk].slice(-40);
+      if (predicted[sk] != null || (sk !== "listening" && sk !== "reading") || recent.length < 5) return [sk, null];
+      const band = indicativeBand(recent.filter(Boolean).length, recent.length, sk, mod);
+      return [sk, band == null ? null : { band, questions: recent.length }];
+    }),
+  ) as Analytics["estimated"];
+  const ev = SKILLS.map((s) => predicted[s] ?? estimated[s]?.band ?? null);
+  const estimatedOverall = predictedOverall == null && ev.every((v) => v != null) ? overallBand(ev as number[]) : null;
 
   const byType = [...typeAgg.values()]
     .map((t) => ({ ...t, label: QTYPE_LABEL[t.type], accuracy: Math.round((t.correct / t.total) * 100) }))
@@ -191,6 +209,8 @@ export function computeAnalytics(attempts: Attempt[], profile: Profile | null): 
     latest,
     predicted,
     predictedOverall,
+    estimated,
+    estimatedOverall,
     history,
     overallHistory,
     byType,

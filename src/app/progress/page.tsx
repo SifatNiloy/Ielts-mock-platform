@@ -8,7 +8,7 @@ import { criterionLabel, type Analytics } from "@/lib/analytics";
 import { bandLabel } from "@/lib/bands";
 import type { Profile, Skill } from "@/lib/types";
 import { SKILLS } from "@/lib/types";
-import { Badge, BandPill, Button, Card, Empty, PageHeader, SKILL_COLOR, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, Empty, PageHeader, ScorePill, SKILL_COLOR, Skeleton } from "@/components/ui";
 import { CountUp } from "@/components/CountUp";
 
 const TEXT2 = "#666666";
@@ -234,7 +234,7 @@ export default function ProgressPage() {
                 <div className="flex gap-1.5">
                   {r.sections.map((s, i) => (
                     <span key={i} title={s.skill} className="inline-flex items-center gap-1 text-xs capitalize text-muted">
-                      {s.skill.slice(0, 1).toUpperCase()} <BandPill band={s.band} size="sm" />
+                      {s.skill.slice(0, 1).toUpperCase()} <ScorePill band={s.band} raw={s.raw} total={s.total} />
                     </span>
                   ))}
                 </div>
